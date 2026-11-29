@@ -13,25 +13,25 @@
 | Mốc | Commit | File chính | Kiến trúc & Đặc trưng chính | Điểm ghi nhận |
 | :---: | :--- | :--- | :--- | :--- |
 | 0 | `-` | `data/sample_submission.csv` | Dự đoán hằng số (`0.0166995...`) | `~0.50000` (Baseline ngẫu nhiên) |
-| 1 | `3eb8938` | `code.py` | `LinearSVC` hiệu chỉnh xác suất (5-Fold, 38 cột tuyến tính) | `0.94294` (LB/CV) |
-| 2 | `733212a` | `test.ipynb` | `XGBoost` + 24 cột gốc $\rightarrow$ 27 cột (Nhóm B Group Agg) | Fold 1: `0.94416 -> 0.94497` \| LB: `0.94695` |
-| 3 | `1e1675e` | `test.ipynb` | Ensemble 2 mô hình (`XGB + LGB`, 27 cột) | OOF: `0.94674` \| LB: `0.94711` |
-| 4 | `af2fb5e` | `notebooka55f0b78be.ipynb` | Ensemble 4 mô hình (`XGB + LGB + CAT + TabularResNet`, 31 cột) | OOF: `0.94686` \| LB: `0.94718` |
-| 5 | `180a1cb` | `notebooka55f0b78be.ipynb` | Tinh chỉnh hyperparameters chống overfit (31 cột) | LB: `0.94728` (`+0.00010`) |
-| 6 | *(local)* | `notebooka55f0b78be.ipynb` | **Shallow Trees + 36 Digit-Key Cross-fitted TE (60 cột) + Logit Blend** | Fold 1 Blend: `0.94850` \| **LB: `0.95015` (`+0.00287`)** |
+| 1 | `3eb8938` | `../legacy/linear_baseline.py` | `LinearSVC` hiệu chỉnh xác suất (5-Fold, 38 cột tuyến tính) | `0.94294` (LB/CV) |
+| 2 | `733212a` | `../notebooks/feature_experiments.ipynb` | `XGBoost` + 24 cột gốc $\rightarrow$ 27 cột (Nhóm B Group Agg) | Fold 1: `0.94416 -> 0.94497` \| LB: `0.94695` |
+| 3 | `1e1675e` | `../notebooks/feature_experiments.ipynb` | Ensemble 2 mô hình (`XGB + LGB`, 27 cột) | OOF: `0.94674` \| LB: `0.94711` |
+| 4 | `af2fb5e` | `../notebooks/historical_ensemble.ipynb` | Ensemble 4 mô hình (`XGB + LGB + CAT + TabularResNet`, 31 cột) | OOF: `0.94686` \| LB: `0.94718` |
+| 5 | `180a1cb` | `../notebooks/historical_ensemble.ipynb` | Tinh chỉnh hyperparameters chống overfit (31 cột) | LB: `0.94728` (`+0.00010`) |
+| 6 | *(local)* | `../notebooks/historical_ensemble.ipynb` | **Shallow Trees + 36 Digit-Key Cross-fitted TE (60 cột) + Logit Blend** | Fold 1 Blend: `0.94850` \| **LB: `0.95015` (`+0.00287`)** |
 
 ---
 
 ## 2. Chi tiết từng giai đoạn & Bài học thực nghiệm
 
-### Giai đoạn 1: `LinearSVC` Baseline (`code.py` | commit `3eb8938`) $\rightarrow$ `0.94294`
+### Giai đoạn 1: `LinearSVC` Baseline (`../legacy/linear_baseline.py` | commit `3eb8938`) $\rightarrow$ `0.94294`
 - **Pipeline:** `SimpleImputer` + `StandardScaler` + `OneHotEncoder` $\rightarrow$ `CalibratedClassifierCV(LinearSVC(C=1.0, class_weight="balanced"), cv=3, method="sigmoid")`, Stratified 5-Fold.
 - **Đặc trưng (`38` cột):** `24` cột gốc + `14` cột biến đổi hỗ trợ mô hình tuyến tính (`amount_to_balance_ratio`, `txn_intensity`, `log_amount`, `log_distance`, `log_balance`, `risk_flag_count`, `has_cvv_retry`, `has_prior_dispute`, `amount_x_velocity`, `is_night`, `hour_sin`/`cos`, `dow_sin`/`cos`).
 - **Ý nghĩa:** Ngay cả một mô hình tuyến tính đơn giản đã đạt `0.94294`, gợi ý quan trọng rằng tín hiệu chính của bộ dữ liệu S6E11 mang tính **cộng tính (additive)**.
 
 ---
 
-### Giai đoạn 2: Chuyển sang GBDT & Feature Ablation (`test.ipynb` | `feature_ablation_report.txt`) $\rightarrow$ `0.94695` $\rightarrow$ `0.94711`
+### Giai đoạn 2: Chuyển sang GBDT & Feature Ablation (`../notebooks/feature_experiments.ipynb` | `../reports/feature_ablation_report.txt`) $\rightarrow$ `0.94695` $\rightarrow$ `0.94711`
 - **Thí nghiệm đối chứng trên Fold 1** (`XGBClassifier`, `max_depth=6`, `lr=0.05`):
 
 | Thí nghiệm | Số cột | Fold 1 ROC-AUC | Nhận xét |
@@ -50,7 +50,7 @@
 
 ---
 
-### Giai đoạn 3: Ensemble 4 kiến trúc khác nhau (`notebooka55f0b78be.ipynb` | commit `af2fb5e`) $\rightarrow$ `0.94718`
+### Giai đoạn 3: Ensemble 4 kiến trúc khác nhau (`../notebooks/historical_ensemble.ipynb` | commit `af2fb5e`) $\rightarrow$ `0.94718`
 - Mở rộng Group Aggregations từ `3` lên `7` cột (`amount_ratio_cat`/`ch`/`auth`/`dev`, `risk_diff_cat`, `vel_diff_cat`/`ch` $\rightarrow$ `31` cột, tính theo từng fold).
 - Bổ sung **CatBoost** (GPU) và **PyTorch `TabularResNet`** (`44` cột = `31` cột + `13` cột `add_nn_extra_features`, `QuantileTransformer` + `Categorical Embedding`).
 - **Kết quả OOF trên Kaggle GPU:**
@@ -59,7 +59,7 @@
 
 ---
 
-### Giai đoạn 4: Tinh chỉnh Hyperparameters chống Overfit (`notebooka55f0b78be.ipynb` | commit `180a1cb`) $\rightarrow$ `0.94728`
+### Giai đoạn 4: Tinh chỉnh Hyperparameters chống Overfit (`../notebooks/historical_ensemble.ipynb` | commit `180a1cb`) $\rightarrow$ `0.94728`
 - Giữ nguyên `31` cột, siết regularization và độ phân giải bin:
   - `LR = 0.02` (GPU), `N_EST = 5000`, `EARLY_STOP = 120`.
   - `XGBoost`: `colsample_bytree` `0.75 -> 0.60`, `min_child_weight` `30 -> 20`, `max_depth=5`, `max_bin=512`.
@@ -101,7 +101,7 @@ Mốc so sánh trên Fold 1 (`31` cột): **`XGB = 0.94553` | `LGB = 0.94553`**.
     - **`XGB depth=2`: `0.94835` (`1535` vòng)**
     - **Fold 1 Blend (`0.5 LGB + 0.5 XGB`):** `0.94850` (`prob`) / `0.94849` (`logit`).
 
-#### 5.4. Thay đổi chốt trong `notebooka55f0b78be.ipynb` $\rightarrow$ Kaggle LB `0.95015`
+#### 5.4. Thay đổi chốt trong `../notebooks/historical_ensemble.ipynb` $\rightarrow$ Kaggle LB `0.95015`
 - Thay `add_fold_group_features` (`31` cột) bằng `add_fold_digit_te` (`60` cột = `24` gốc + `36` Digit TE).
 - Đặt cây rất nông: `XGB max_depth=2`, `LGB num_leaves=3`, `CatBoost depth=4`, `colsample_bytree=0.70`, `LR=0.025` (GPU), `N_EST=8000`, `EARLY_STOP=150`.
 - Bổ sung không gian **`logit`** (`scipy.special.logit` / `expit`) cùng `prob` và `rank` (`400` ứng viên Dirichlet) ở bước tìm trọng số Ensemble.

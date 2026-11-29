@@ -1,6 +1,6 @@
 # Kế hoạch Phân công Công việc — Nhóm 3 Thành viên (Minh, Tường, Tùng)
 
-Tài liệu phân công triển khai lộ trình cải tiến v2 (tham chiếu [ARCHITECTURE.md](ARCHITECTURE.md)) cho bài toán **Phát hiện Gian lận Thẻ tín dụng — Kaggle S6E11** từ mã nguồn hiện tại [notebooka55f0b78be.ipynb](notebooka55f0b78be.ipynb) (mốc hiện tại: **LB `0.95015`**).
+Tài liệu phân công triển khai lộ trình cải tiến v2 (tham chiếu [ARCHITECTURE.md](ARCHITECTURE.md)) cho bài toán **Phát hiện Gian lận Thẻ tín dụng — Kaggle S6E11** từ mã nguồn hiện tại [historical_ensemble.ipynb](../notebooks/historical_ensemble.ipynb) (mốc hiện tại: **LB `0.95015`**).
 
 ---
 
@@ -59,7 +59,7 @@ flowchart LR
 *Mục tiêu: Vượt mốc Fold-1 `LGB = 0.94846` bằng bộ đặc trưng v2 sạch leakage và đóng góp 2 mô hình thuần cộng tính ít tương quan với GBDT.*
 
 - [ ] **Chuẩn hóa Pipeline dữ liệu (`src/features.py`):**
-  - Tách phần đọc dữ liệu, đồng bộ `CategoricalDtype` và `add_fold_digit_te` từ [notebooka55f0b78be.ipynb](notebooka55f0b78be.ipynb).
+  - Tách phần đọc dữ liệu, đồng bộ `CategoricalDtype` và `add_fold_digit_te` từ [historical_ensemble.ipynb](../notebooks/historical_ensemble.ipynb).
   - Xử lý tường minh biên `NaN` (gán bucket `-1`) và giá trị âm trong `_build_digit_keys`.
   - Cung cấp hàm chia fold dùng chung `get_folds(y, n_splits, seed=42)` để cả nhóm khớp 100% index.
 - [ ] **Chạy Fold-1 Feature Ablation (cố định `LGB num_leaves=3`, lưu vào `feature_ablation_v2.txt`):**
@@ -70,7 +70,7 @@ flowchart LR
 - [ ] **Chốt `features v2`** (chỉ giữ nhóm làm tăng Fold-1 ROC-AUC) và bàn giao `src/features.py` cho Tường & Tùng tại **Mốc Sync 1**.
 - [ ] **Huấn luyện nhóm mô hình cộng tính (`src/models_additive.py`):**
   - Triển khai **EBM (`ExplainableBoostingClassifier` - InterpretML)** với `interactions=0` và `interactions=10`.
-  - Triển khai **Spline + OneHot + Logit-TE Logistic/Ridge** (nâng cấp từ baseline [code.py](code.py)).
+  - Triển khai **Spline + OneHot + Logit-TE Logistic/Ridge** (nâng cấp từ baseline [linear_baseline.py](../legacy/linear_baseline.py)).
   - Xuất `outputs/oof_ebm.npy`, `outputs/test_ebm.npy`, `outputs/oof_spline_lr.npy`, `outputs/test_spline_lr.npy`.
 
 ---
@@ -100,7 +100,7 @@ flowchart LR
 
 - [ ] **Xây dựng bộ Meta-Stacking v2 (`src/stacking.py`):**
   - Thay tìm kiếm 400 mẫu Dirichlet ngẫu nhiên bằng **Nested-CV Meta-Learner** trên ma trận `oof_logit_mat`: đối chiếu `SLSQP` ($w_i \ge 0, \sum w_i = 1$), `L2 LogisticRegression`, và **Hill Climbing Ensemble Selection**.
-  - Sửa lỗi log `oof_ens` khi `best_mode == "rank"` (dòng 515 của [notebooka55f0b78be.ipynb](notebooka55f0b78be.ipynb)).
+  - Sửa lỗi log `oof_ens` khi `best_mode == "rank"` (dòng 515 của [historical_ensemble.ipynb](../notebooks/historical_ensemble.ipynb)).
   - Test trước pipeline stacking bằng các file `oof_*.npy` hiện có ngay trong Chặng 1.
 - [ ] **Nâng cấp nhánh Deep Learning (`src/models_dl.py`):**
   - Tách riêng xử lý `te_*`: thay `QuantileTransformer` bằng `logit(clip(te))` + `StandardScaler` để bảo toàn thang đo log-odds.

@@ -8,5 +8,9 @@ catboost_info/
 data/
 *.csv
 outputs/
+outputs_*/
 *.pt
 *.pth
+.tools/
+submission/
+submission_*/

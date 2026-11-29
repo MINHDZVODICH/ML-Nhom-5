@@ -1,6 +1,6 @@
 # Kiến trúc Hệ thống Học máy — Phát hiện Gian lận Thẻ tín dụng (Kaggle S6E11)
 
-Tài liệu này mô tả chi tiết kiến trúc thuật toán học máy hiện tại của dự án (triển khai mới nhất tại [`notebooka55f0b78be.ipynb`](notebooka55f0b78be.ipynb), đạt mốc **Kaggle LB `0.95015`**), giải thích vai trò của từng thành phần, phân tích điểm nghẽn trực tiếp từ mã nguồn và đề xuất lộ trình cải tiến.
+Tài liệu này mô tả chi tiết kiến trúc thuật toán học máy hiện tại của dự án (triển khai mới nhất tại [`../notebooks/historical_ensemble.ipynb`](../notebooks/historical_ensemble.ipynb), đạt mốc **Kaggle LB `0.95015`**), giải thích vai trò của từng thành phần, phân tích điểm nghẽn trực tiếp từ mã nguồn và đề xuất lộ trình cải tiến.
 
 ---
 
@@ -12,9 +12,9 @@ Tài liệu này mô tả chi tiết kiến trúc thuật toán học máy hiệ
   - `data/train.csv`: `699,960` giao dịch, `24` đặc trưng gốc + `id` + `is_fraud` (tỷ lệ dương tính ~`1.67%`).
   - `data/test.csv`: `299,984` giao dịch, `24` đặc trưng gốc + `id`.
 - **Quá trình tiến hóa kiến trúc trong repo:**
-  - [`code.py`](code.py): Baseline tuyến tính `LinearSVC` hiệu chỉnh xác suất (38 cột) $\rightarrow$ `0.94294`.
-  - [`test.ipynb`](test.ipynb): Ensemble GBDT (`XGB + LGB`) + 7 đặc trưng tổng hợp nhóm (31 cột) $\rightarrow$ `0.94711`.
-  - [`notebooka55f0b78be.ipynb`](notebooka55f0b78be.ipynb) *(kiến trúc hiện tại)*: **Shallow Trees + 36 Digit-Key Cross-fitted Target Encoding (60 cột) + Heterogeneous 4-Model Ensemble + Multi-Space Logit Blend** $\rightarrow$ **LB `0.95015`**.
+  - [`../legacy/linear_baseline.py`](../legacy/linear_baseline.py): Baseline tuyến tính `LinearSVC` hiệu chỉnh xác suất (38 cột) $\rightarrow$ `0.94294`.
+  - [`../notebooks/feature_experiments.ipynb`](../notebooks/feature_experiments.ipynb): Ensemble GBDT (`XGB + LGB`) + 7 đặc trưng tổng hợp nhóm (31 cột) $\rightarrow$ `0.94711`.
+  - [`../notebooks/historical_ensemble.ipynb`](../notebooks/historical_ensemble.ipynb) *(kiến trúc hiện tại)*: **Shallow Trees + 36 Digit-Key Cross-fitted Target Encoding (60 cột) + Heterogeneous 4-Model Ensemble + Multi-Space Logit Blend** $\rightarrow$ **LB `0.95015`**.
 
 ---
 
@@ -87,6 +87,8 @@ flowchart LR
 ---
 
 ### 2.3. Kiến trúc chi tiết nhánh Deep Learning (`TabularResNet`)
+
+Sơ đồ chi tiết và thiết kế Wide & Deep đề xuất được trình bày trong [DEEP_LEARNING_ARCHITECTURE.md](DEEP_LEARNING_ARCHITECTURE.md).
 
 ```mermaid
 flowchart LR
@@ -181,7 +183,7 @@ Qua thực nghiệm ablation (xem [`improvement_history.md`](improvement_history
 
 ## 4. Phân tích hạn chế & Điểm nghẽn hiện tại (Audit từ mã nguồn)
 
-Kiểm tra trực tiếp [`notebooka55f0b78be.ipynb`](notebooka55f0b78be.ipynb) cho thấy **6 điểm nghẽn / lỗi tinh vi** đang kìm hãm tiềm năng của mô hình:
+Kiểm tra trực tiếp [`../notebooks/historical_ensemble.ipynb`](../notebooks/historical_ensemble.ipynb) cho thấy **6 điểm nghẽn / lỗi tinh vi** đang kìm hãm tiềm năng của mô hình:
 
 1. **CatBoost chưa được đồng bộ theo phát hiện "Shallow Additive Trees"** *(dòng 243–256)*:
    - Trong khi `XGB` (`max_depth=2`, 4 lá) và `LGB` (`num_leaves=3`, 3 lá) đã nhảy vọt lên `~0.9484`, `CatBoost` vẫn giữ `depth=4` (16 lá/cây) và `max_ctr_complexity=4` (tổ hợp 4 biến phân loại bậc cao) cùng `border_count=254`. Điều này khiến CatBoost dễ overfit các tương tác nhiễu và tụt hậu đáng kể so với XGB/LGB.
@@ -200,7 +202,7 @@ Kiểm tra trực tiếp [`notebooka55f0b78be.ipynb`](notebooka55f0b78be.ipynb) 
 5. **Phương sai CV & Độ ổn định huấn luyện:**
    - Mới dùng `5-Fold` với `1` random seed duy nhất (`42`). Với các khóa Digit TE có cardinality cao (`amount_usd__int`, `account_balance_usd__int`), dùng 5-fold khiến mỗi fold chỉ học trên 80% dữ liệu (và inner fold chỉ trên 64% dữ liệu!).
 6. **Khả năng bảo trì & tái lập thí nghiệm:**
-   - Toàn bộ pipeline nằm trong một notebook đơn khối (`notebooka55f0b78be.ipynb`), chưa tách module, chưa có chế độ chạy nhanh 1-fold ablation bằng cờ cấu hình, chưa lưu metadata/config thí nghiệm tự động.
+   - Toàn bộ pipeline nằm trong một notebook đơn khối (`../notebooks/historical_ensemble.ipynb`), chưa tách module, chưa có chế độ chạy nhanh 1-fold ablation bằng cờ cấu hình, chưa lưu metadata/config thí nghiệm tự động.
 
 ---
 
