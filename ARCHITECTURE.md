@@ -1,6 +1,6 @@
 # Kiến trúc Hệ thống Học máy — Phát hiện Gian lận Thẻ tín dụng (Kaggle S6E11)
 
-Tài liệu này mô tả chi tiết kiến trúc thuật toán học máy hiện tại của dự án (triển khai mới nhất tại [`notebooka55f0b78be.ipynb`](notebooka55f0b78be.ipynb), đạt mốc **Kaggle LB `0.95015`**), giải thích vai trò của từng thành phần, phân tích điểm nghẽn trực tiếp từ mã nguồn và đề xuất lộ trình cải tiến.
+Các mục 1–5 ghi lại kiến trúc v1 trong [`notebooka55f0b78be.ipynb`](notebooka55f0b78be.ipynb), với mốc **Kaggle LB `0.95015`**. Mục 6 mô tả pipeline v2 đã triển khai trong `src/`.
 
 ---
 
@@ -298,3 +298,14 @@ flowchart TD
 
     CAL --> OUT["submission.csv / Fraud Scoring API"]
 ```
+
+## 6. Pipeline v2 trong `src/`
+
+- Pipeline tạo 106 đặc trưng trong từng outer fold. TE của tập fit được tạo từ 5 inner fold, còn validation và test dùng bảng TE của outer-train. TE dùng logit với smoothing 20 hoặc 50 tùy cardinality. [`features.py`](src/features.py)
+- CatBoost dùng `Lossguide` với 3 lá và CTR complexity 2, theo ablation Fold 1 trên 60 cột v1. LightGBM (2 lá, 3 lá, Extra Trees), XGBoost (depth-wise, leaf-wise) và CatBoost nông chạy trên v2 với 5 fold × 3 seed. [`models_gbdt.py`](src/models_gbdt.py)
+- Wide & Deep chạy trên 5 fold seed 42. Nhánh wide dùng logit-TE đã chuẩn hóa, spline tuyến tính và hiệu ứng cộng tính từ embedding. Nhánh residual học tương tác qua embedding của cột phân loại, số nguyên và digit key, với phần đóng góp tối đa 0,15 đơn vị logit. Mỗi fold gộp ba seed khởi tạo trong không gian logit. [`models_dl.py`](src/models_dl.py)
+- Stacking so sánh SLSQP tối thiểu hóa log-loss trên simplex, hồi quy logistic L2 và hill climbing theo ROC-AUC trên logit. Ba inner fold chọn phương pháp trong từng outer fold của meta-learner. Diagnostics dùng dự đoán nested OOF. File test dùng phương pháp có ROC-AUC qua các outer fold cao nhất, fit lại trên toàn bộ OOF. Phép đo nested áp dụng ở tầng meta trên các dự đoán nền đã tạo sẵn. [`stacking.py`](src/stacking.py)
+
+Mô hình nền giữ thứ tự dòng CSV và lưu xác suất `float64`. Dự đoán test được lấy trung bình ở không gian logit trước khi đổi về xác suất. [Hướng dẫn chạy](README.md)
+
+Lượt tích hợp v2 dùng 9 mô hình nền và đạt nested OOF ROC-AUC `0.95079386`. SLSQP có điểm OOF cao nhất trong ba phương pháp được so sánh và được fit lại để xuất `submission.csv`. [Kết quả thực nghiệm](improvement_history.md)

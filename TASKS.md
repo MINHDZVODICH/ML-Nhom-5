@@ -8,7 +8,7 @@ Tài liệu phân công triển khai lộ trình cải tiến v2 (tham chiếu [
 
 | Thành viên | Vai trò chính | Nhánh Git | Đầu ra kỹ thuật | Phần báo cáo / Slide phụ trách |
 | :--- | :--- | :--- | :--- | :--- |
-| **Minh** | **Feature Engineering, Data Pipeline & Mô hình cộng tính** | `feat/minh-fe-additive` | `src/features.py`, `feature_ablation_v2.txt`, `src/models_additive.py`, `oof/test_{ebm,spline_lr}.npy` | Bài toán, EDA, Digit-Key TE & Ablation Study |
+| **Minh** | **Feature Engineering, Data Pipeline & Mô hình cộng tính** | `feat/minh-fe-additive` | `src/features.py`, `feature_ablation_v2.txt`, `src/models_additive.py`, `outputs/{oof,test}_{ebm,spline_lr}.npy` | Bài toán, EDA, Digit-Key TE & Ablation Study |
 | **Tường** | **Tối ưu họ GBDT (`CatBoost`, `LightGBM`, `XGBoost`)** | `feat/tuong-gbdt-suite` | `src/models_gbdt.py`, `oof/test_{xgb*,lgb*,cat*}.npy` | Kiến trúc Shallow Trees, Tuning & 10-Fold/Multi-seed |
 | **Tùng** | **Deep Learning v2, Meta-Stacking & Tích hợp** | `feat/tung-dl-stacking` | `src/models_dl.py`, `src/stacking.py`, `oof/test_nn_v2.npy`, `submission.csv` | Tabular DL v2, Nested-CV Ensemble, Calibration & Phân tích lỗi |
 
@@ -58,38 +58,38 @@ flowchart LR
 ### 3.1. Minh — Feature Engineering, Data Pipeline & Mô hình cộng tính
 *Mục tiêu: Vượt mốc Fold-1 `LGB = 0.94846` bằng bộ đặc trưng v2 sạch leakage và đóng góp 2 mô hình thuần cộng tính ít tương quan với GBDT.*
 
-- [ ] **Chuẩn hóa Pipeline dữ liệu (`src/features.py`):**
+- [x] **Chuẩn hóa Pipeline dữ liệu (`src/features.py`):**
   - Tách phần đọc dữ liệu, đồng bộ `CategoricalDtype` và `add_fold_digit_te` từ [notebooka55f0b78be.ipynb](notebooka55f0b78be.ipynb).
   - Xử lý tường minh biên `NaN` (gán bucket `-1`) và giá trị âm trong `_build_digit_keys`.
   - Cung cấp hàm chia fold dùng chung `get_folds(y, n_splits, seed=42)` để cả nhóm khớp 100% index.
-- [ ] **Chạy Fold-1 Feature Ablation (cố định `LGB num_leaves=3`, lưu vào `feature_ablation_v2.txt`):**
+- [x] **Chạy Fold-1 Feature Ablation (cố định `LGB num_leaves=3`, lưu vào `feature_ablation_v2.txt`):**
   - Nhóm 1 (7 cột số nguyên): OOF TE + `log1p(count)` cho `customer_age`, `card_age_months`, `time_of_day_hour`, `day_of_week`, `txn_count_last_24h`, `cvv_retry_count`, `prior_disputes` + phần dư chu kỳ (`card_age_months % 12`, `customer_age % 10`).
   - Nhóm 2 (6 cột float): Exact-value TE, hàng trăm (`__hundreds`), bậc độ lớn (`exp10`), cờ làm tròn (`.00`, `.99`).
   - Nhóm 3 (Cải tiến TE): So sánh `te` thô với **`logit(te)` (WoE)** và thử `smooth` $\in \{10, 20, 50\}$ theo cardinality.
   - Nhóm 4 (Original Dataset): Kiểm tra bộ dữ liệu gốc của S6E11; nếu công khai, thử bổ sung `orig_te` trên Fold 1.
-- [ ] **Chốt `features v2`** (chỉ giữ nhóm làm tăng Fold-1 ROC-AUC) và bàn giao `src/features.py` cho Tường & Tùng tại **Mốc Sync 1**.
-- [ ] **Huấn luyện nhóm mô hình cộng tính (`src/models_additive.py`):**
+- [x] **Chốt `features v2`** và cung cấp giao diện dùng chung trong [src/features.py](src/features.py) cho Tường & Tùng. Fold 1 đạt `0.94948328` với 106 cột. Cách dùng ở [README.md](README.md).
+- [x] **Huấn luyện nhóm mô hình cộng tính (`src/models_additive.py`):**
   - Triển khai **EBM (`ExplainableBoostingClassifier` - InterpretML)** với `interactions=0` và `interactions=10`.
   - Triển khai **Spline + OneHot + Logit-TE Logistic/Ridge** (nâng cấp từ baseline [code.py](code.py)).
-  - Xuất `outputs/oof_ebm.npy`, `outputs/test_ebm.npy`, `outputs/oof_spline_lr.npy`, `outputs/test_spline_lr.npy`.
+  - Đã xuất `outputs/oof_ebm.npy`, `outputs/test_ebm.npy`, `outputs/oof_spline_lr.npy`, `outputs/test_spline_lr.npy` sau 5 fold, seed 42. EBM (`interactions=10`) đạt OOF `0.94978714` và Spline-LR đạt OOF `0.95006996`.
 
 ---
 
 ### 3.2. Tường — Tối ưu họ GBDT (`CatBoost`, `LightGBM`, `XGBoost`)
 *Mục tiêu: Đưa CatBoost từ `~0.945` lên tiệm cận `0.948+`, mở rộng đa dạng GBDT nông và chạy full CV độ ổn định cao trên Kaggle GPU.*
 
-- [ ] **Khắc phục điểm nghẽn CatBoost (ưu tiên số 1):**
+- [x] **Khắc phục điểm nghẽn CatBoost (ưu tiên số 1):**
   - Thử nghiệm Fold 1 trên bộ 60 cột v1: hạ `depth` từ `4` xuống `2` và `3`; giảm `max_ctr_complexity` từ `4` xuống `1` và `2`.
   - So sánh `grow_policy="SymmetricTree"` (`depth=2..3`) với `grow_policy="Lossguide"` (`max_leaves=3..4`).
-  - Chọn cấu hình CatBoost tốt nhất để đưa ngang tầm với XGB/LGB.
-- [ ] **Xây dựng bộ GBDT đa dạng (`src/models_gbdt.py`):**
+  - Chọn `Lossguide`, `max_leaves=3`, `max_ctr_complexity=2`, đạt Fold-1 AUC `0.94812525`. Đối chứng đạt `0.94690066`.
+- [x] **Xây dựng bộ GBDT đa dạng (`src/models_gbdt.py`):**
   - `LGB_L2`: `num_leaves=2` (thuần cộng tính, không tương tác).
   - `LGB_L3`: `num_leaves=3` (cấu hình chủ lực hiện tại).
   - `LGB_ET`: `num_leaves=3..4`, `extra_trees=True` (tăng ngẫu nhiên điểm cắt để giảm tương quan sai số).
   - `XGB_D2`: `max_depth=2` (depth-wise).
   - `XGB_LG`: `grow_policy="lossguide"`, `max_leaves=3` (leaf-wise trên XGBoost).
-- [ ] **Full Training sau Mốc Sync 1 (trên `features v2` của Minh):**
-  - Chạy full **10-Fold** (hoặc 5-Fold × 3 seeds `42, 2024, 2026`) trên Kaggle GPU.
+- [x] **Full Training sau Mốc Sync 1 (trên `features v2` của Minh):**
+  - Đã chạy 5 fold × 3 seed `42, 2024, 2026` trên máy cục bộ. LightGBM dùng CPU, CatBoost và XGBoost dùng CUDA.
   - Tính trung bình dự đoán `test` qua các fold ở **không gian logit** trước khi lưu.
   - Xuất toàn bộ `outputs/oof_{lgb_l2,lgb_l3,lgb_et,xgb_d2,xgb_lg,cat_shallow}.npy` và các file `test_*.npy` tương ứng.
 
@@ -98,19 +98,20 @@ flowchart LR
 ### 3.3. Tùng — Deep Learning v2, Meta-Stacking & Tích hợp hệ thống
 *Mục tiêu: Kéo điểm mạng Neural từ `~0.9418` lên `>0.946+`, xây dựng Meta-Stacker không overfit trên không gian logit và chốt `submission.csv`.*
 
-- [ ] **Xây dựng bộ Meta-Stacking v2 (`src/stacking.py`):**
+- [x] **Xây dựng bộ Meta-Stacking v2 (`src/stacking.py`):**
   - Thay tìm kiếm 400 mẫu Dirichlet ngẫu nhiên bằng **Nested-CV Meta-Learner** trên ma trận `oof_logit_mat`: đối chiếu `SLSQP` ($w_i \ge 0, \sum w_i = 1$), `L2 LogisticRegression`, và **Hill Climbing Ensemble Selection**.
   - Sửa lỗi log `oof_ens` khi `best_mode == "rank"` (dòng 515 của [notebooka55f0b78be.ipynb](notebooka55f0b78be.ipynb)).
-  - Test trước pipeline stacking bằng các file `oof_*.npy` hiện có ngay trong Chặng 1.
-- [ ] **Nâng cấp nhánh Deep Learning (`src/models_dl.py`):**
+  - Test trước với OOF của Minh. Hai mô hình cho nested ROC-AUC `0.95046695`.
+- [x] **Nâng cấp nhánh Deep Learning (`src/models_dl.py`):**
   - Tách riêng xử lý `te_*`: thay `QuantileTransformer` bằng `logit(clip(te))` + `StandardScaler` để bảo toàn thang đo log-odds.
   - Đưa trực tiếp các Digit Keys cardinality thấp/trung bình (`__cents`, `__tens`, `__ones`, `__lead`, `__tenths`, `__hundredths`) vào `nn.Embedding`.
   - Cài đặt kiến trúc **Wide & Deep** (nhánh tuyến tính cộng tính trực tiếp + nhánh Residual/PLR nhẹ) hoặc **TabM**; thử đa seed trên Kaggle GPU.
-  - Sau Mốc Sync 1, chạy full CV trên `features v2` và xuất `outputs/oof_nn_v2.npy`, `outputs/test_nn_v2.npy`.
+  - Đã chạy 5 fold trên `features v2` với ba seed khởi tạo. OOF ROC-AUC `0.94968971`. Đã xuất `outputs/oof_nn_v2.npy` và `outputs/test_nn_v2.npy`.
 - [ ] **Tích hợp, Phân tích lỗi & Chốt nộp:**
-  - Tổng hợp toàn bộ `.npy` từ Minh, Tường và Tùng để chạy Nested-CV Stacking, xuất `submission.csv` và nộp kiểm chứng trên Kaggle LB.
-  - Tạo bộ biểu đồ phân tích cho báo cáo: ma trận tương quan giữa các mô hình, Reliability Curve (Calibration), Brier Score, PR-AUC và ngưỡng cắt thực tế (`Recall@FPR=0.5%`).
-  - Cập nhật kết quả cuối cùng vào [improvement_history.md](improvement_history.md) và [ARCHITECTURE.md](ARCHITECTURE.md).
+  - [x] Đã tổng hợp 9 mô hình, chạy Nested-CV Stacking và xuất `submission.csv` với 299.984 dòng. Nested OOF ROC-AUC `0.95079386`. Xuất test bằng SLSQP.
+  - [x] Đã tạo ma trận tương quan, Reliability Curve, biểu đồ precision–recall, Brier Score và ngưỡng `Recall@FPR=0.5%` trong `outputs/stacking/`.
+  - [x] Đã cập nhật [improvement_history.md](improvement_history.md) và [ARCHITECTURE.md](ARCHITECTURE.md).
+  - [ ] Nộp kiểm chứng trên Kaggle LB. Đang chờ tài khoản Kaggle được xác thực.
 
 ---
 

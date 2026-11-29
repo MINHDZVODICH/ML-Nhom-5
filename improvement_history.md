@@ -115,3 +115,85 @@ Mốc so sánh trên Fold 1 (`31` cột): **`XGB = 0.94553` | `LGB = 0.94553`**.
 2. **Không thêm FE theo cảm tính:** luôn chạy ablation đối chứng trên Fold 1 để loại bỏ kịp thời những gói gây giảm điểm (tránh rơi `-0.0012` AUC).
 3. **Tôn trọng bản chất dữ liệu:** khi mục tiêu gần với hàm cộng tính có nhiễu, giảm độ sâu cây (`num_leaves=3`, `max_depth=2`) kết hợp Digit-Key TE mang lại bước nhảy vượt trội hơn hẳn việc trồng cây sâu hay ghép công thức thủ công.
 
+## 4. V2 — Đặc trưng và mô hình cộng tính (Minh)
+
+Fold 1 dùng LightGBM `num_leaves=3` và bộ chia phân tầng 5 fold, seed 42. Cấu hình v2 giữ TE và tần suất của bảy cột số nguyên, hai phần dư chu kỳ và nhóm đặc trưng float. TE dùng logit với smoothing 20 cho khóa có dưới 256 giá trị và 50 cho các khóa còn lại. Cardinality được tính trên phần dữ liệu dùng để fit bảng TE.
+
+| Cấu hình | Số cột | Fold-1 ROC-AUC | Thời gian |
+| --- | ---: | ---: | ---: |
+| v1 | 60 | 0.94846382 | 33.9 s |
+| v2 | 106 | 0.94948328 | 43.0 s |
+
+`orig_te` đạt `0.94833321` khi thêm vào v1 và được loại khỏi v2. Chênh lệch của cấu hình chốt so với v1 là `+0.00101945`. Fold 1 được dùng để chọn đặc trưng. [Chi tiết ablation](feature_ablation_v2.txt)
+
+Huấn luyện cộng tính dùng toàn bộ 5 fold với seed 42 và 106 cột v2. Cả ba cấu hình chạy trong 1059,6 giây trên CPU.
+
+| Mô hình | Fold-1 ROC-AUC | OOF ROC-AUC |
+| --- | ---: | ---: |
+| EBM với `interactions=0` | 0.94918615 | 0.94945618 |
+| EBM với `interactions=10` | 0.94934778 | 0.94978714 |
+| Spline-LR L2 | 0.94918714 | 0.95006996 |
+
+EBM với 10 tương tác có OOF ROC-AUC cao hơn và được chọn để xuất file cùng Spline-LR. Bốn file `outputs/{oof,test}_{ebm,spline_lr}.npy` có kiểu `float64`, dài 699.960 phần tử cho OOF và 299.984 cho test. Dự đoán test được gộp trong không gian logit.
+
+Trên Fold 1, tương quan Spearman với LightGBM v2 vẫn cao ở cả EBM (`0.9813`) và Spline-LR (`0.9817`). Khi trộn logit với LightGBM theo trọng số 50/50, AUC Fold 1 lần lượt đạt `0.94982585` và `0.94977106`, so với `0.94948328` của LightGBM riêng.
+
+## 5. GBDT, Wide & Deep và meta-stacking v2
+
+### CatBoost Fold 1 trên 60 cột v1
+
+Dùng GPU, tối đa 3.500 cây và dừng sớm theo Logloss. Chọn cấu hình theo ROC-AUC trên cùng Fold 1, seed 42.
+
+| Chính sách | Độ sâu / số lá | CTR complexity | Cây | ROC-AUC | Thời gian |
+| --- | --- | ---: | ---: | ---: | ---: |
+| SymmetricTree, đối chứng | 4 tầng | 4 | 1.832 | 0.94690066 | 65,82 s |
+| SymmetricTree | 2 tầng | 1 | 2.890 | 0.94716886 | 37,98 s |
+| SymmetricTree | 2 tầng | 2 | 3.465 | 0.94742942 | 194,76 s |
+| SymmetricTree | 3 tầng | 1 | 2.303 | 0.94714837 | 54,09 s |
+| SymmetricTree | 3 tầng | 2 | 2.326 | 0.94709060 | 159,82 s |
+| **Lossguide** | **3 lá** | **2** | **1.937** | **0.94812525** | **156,77 s** |
+| Lossguide | 4 lá | 2 | 1.969 | 0.94803411 | 164,39 s |
+
+### Wide & Deep Fold 1 trên 106 cột v2
+
+Mô hình có 131 đầu vào số sau khi thêm spline tuyến tính và 42 khóa embedding. Nhánh residual không giới hạn đạt `0.93325184` khi gộp ba seed khởi tạo. Giới hạn ảnh hưởng của nhánh residual cải thiện ROC-AUC ở các lượt thử seed 42 sau đây.
+
+| Biên độ residual | Epoch | ROC-AUC | Thời gian |
+| ---: | ---: | ---: | ---: |
+| 0,35 | 8 | 0.94826565 | 20,3 s |
+| 0,35 | 16 | 0.94894312 | 32,5 s |
+| **0,15** | **16** | **0.94898724** | **29,7 s** |
+| 0,00 (nhánh wide) | 16 | 0.94910899 | 30,3 s |
+| 0,60 | 8 | 0.94769316 | 10,6 s |
+
+Chọn biên độ 0,15 cho lượt Wide & Deep đầy đủ. Đối chứng chỉ dùng nhánh wide có AUC Fold 1 cao hơn `0.00012175`.
+
+### Kết quả huấn luyện đầy đủ trên 106 cột v2
+
+Sáu GBDT dùng 5 fold × 3 seed (`42`, `2024`, `2026`). Wide & Deep dùng 5 fold seed 42 với ba seed khởi tạo trong mỗi fold. Các lượt chạy song song trên máy cục bộ, với RTX 5060 cho XGBoost, CatBoost và PyTorch, cùng CPU cho LightGBM. Thời gian trong bảng là thời gian thực của từng lượt chạy.
+
+| Mô hình | Fold 1 seed 42 | OOF ROC-AUC | Thời gian |
+| --- | ---: | ---: | ---: |
+| LightGBM 2 lá | 0.94924146 | 0.95037039 | 1.253,3 s |
+| LightGBM 3 lá | 0.94948328 | 0.95062153 | 925,7 s |
+| LightGBM Extra Trees, 3 lá | 0.94923533 | 0.95065515 | 1.117,0 s |
+| XGBoost depth 2 | 0.94935518 | 0.95064086 | 1.166,0 s cho hai cấu hình XGB |
+| XGBoost Lossguide, 3 lá | 0.94943587 | 0.95069357 | Cùng lượt XGB depth 2 |
+| CatBoost Lossguide, 3 lá, CTR 2 | 0.94928669 | 0.95060507 | 852,2 s |
+| Wide & Deep | 0.94912893 | 0.94968971 | 415,4 s |
+
+### Stacking và kiểm tra file nộp
+
+Lượt chạy thử với EBM và Spline-LR của Minh đạt nested OOF ROC-AUC `0.95046695`. Lượt tích hợp 9 mô hình đạt `0.95079386` khi chọn phương pháp bên trong từng outer fold.
+
+| Phương pháp cố định trong mỗi outer fold | OOF ROC-AUC |
+| --- | ---: |
+| **SLSQP** | **0.95092135** |
+| Logistic L2 | 0.95084302 |
+| Hill climbing | 0.95088151 |
+
+SLSQP được fit lại trên toàn bộ OOF để xuất `submission.csv`. Trọng số sau làm tròn gồm XGBoost depth 2 `27,85%`, CatBoost `26,85%`, EBM `20,81%`, Wide & Deep `17,03%` và Spline-LR `7,46%`.
+
+Trên dự đoán nested OOF, PR-AUC đạt `0.53210347`, Brier Score `0.01071743` và recall `44,94%` tại FPR `0,4986%` với ngưỡng `0.29277752`. Biểu đồ và số liệu chi tiết nằm trong `outputs/stacking/`. Đã đối chiếu 18 file OOF/test và thứ tự 299.984 ID trong `submission.csv` với dữ liệu cuộc thi. Điểm leaderboard còn chờ nộp qua tài khoản Kaggle đã xác thực.
+
+

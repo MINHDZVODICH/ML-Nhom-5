@@ -10,3 +10,4 @@ data/
 outputs/
 *.pt
 *.pth
+book/

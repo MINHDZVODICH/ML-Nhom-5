@@ -1,0 +1,27 @@
+FEATURE ABLATION V2 — Kaggle S6E11
+Train: 699,960 rows, 24 features, 11,689 fraud (1.6700%)
+Test: 299,984 rows. Fold 1: 559,968 fit / 139,992 validation.
+Outer: StratifiedKFold(5, shuffle=True, seed=42). Inner TE: 5 folds, seed=123.
+OOF train rates/counts use inner-fit rows; validation rates/counts use outer-train rows.
+Unseen keys use fit prior and count=0. NaN digit bucket=-1; signed digits use magnitude.
+High-cardinality threshold: 256 distinct keys in the fit partition.
+Original source: https://www.kaggle.com/datasets/uditjain13/credit-card-fraud-detection-2026
+Original TE: 20,000 source rows retained; 0 exact competition matches excluded.
+LightGBM 4.7.0; scikit-learn 1.9.1; jobs=6.
+CPU notebook settings: num_leaves=3, n_estimators=5000, learning_rate=0.04, max_bin=511, min_child_samples=50, subsample=0.8 (freq=1), colsample_bytree=0.70, reg_alpha=2, reg_lambda=10, seed=42, early_stopping=100.
+Experiment | Columns | Best iteration | Fold-1 ROC-AUC | Delta vs v1 | Seconds
+v1: raw digit TE | 60 | 1880 | 0.94846382 | +0.00000000 | 33.9
+G1: integer TE/count/mod | 76 | 1813 | 0.94902512 | +0.00056130 | 36.1
+G2: exact float TE/digits/flags | 90 | 1881 | 0.94860565 | +0.00014183 | 37.2
+G4: original TE | 84 | 1569 | 0.94833321 | -0.00013061 | 32.1
+integers+floats | 106 | 1409 | 0.94929526 | +0.00083143 | 36.6
+G3: logit, smooth low/high=20/20 | 106 | 1600 | 0.94938444 | +0.00092062 | 45.0
+G3: raw, smooth low/high=10/20 | 106 | 1907 | 0.94939103 | +0.00092721 | 48.0
+G3: logit, smooth low/high=10/20 | 106 | 1420 | 0.94925877 | +0.00079495 | 57.4
+G3: raw, smooth low/high=20/50 | 106 | 1596 | 0.94939643 | +0.00093261 | 46.7
+G3: logit, smooth low/high=20/50 | 106 | 1917 | 0.94948328 | +0.00101945 | 43.0
+G3: raw, smooth low/high=10/50 | 106 | 1440 | 0.94921051 | +0.00074668 | 33.7
+G3: logit, smooth low/high=10/50 | 106 | 1906 | 0.94932995 | +0.00086613 | 41.7
+Selected: FeatureConfig(integers=True, floats=True, original=False, logit_te=True, smooth_low=20, smooth_high=50)
+Selected ROC-AUC: 0.94948328 (delta vs v1: +0.00101945).
+Selection: strict measured gain on Fold 1. This fold also selects the feature configuration.
