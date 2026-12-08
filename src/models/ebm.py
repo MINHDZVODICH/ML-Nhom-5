@@ -6,10 +6,11 @@ from time import perf_counter
 
 from interpret.glassbox import ExplainableBoostingClassifier
 from joblib import parallel_config
+from scipy.special import expit
 from threadpoolctl import threadpool_limits
 
 from ..config import DEFAULT_OUTPUT_DIR, N_SPLITS, SPLIT_SEED
-from ..cv_runner import run_single_model_cv
+from ..cv_runner import run_single_model_cv, to_logits
 from ..features import V2_CONFIG, add_fold_features, load_data
 
 MODEL_NAME = "ebm"
@@ -42,7 +43,7 @@ def build_model(
     jobs: int = -1,
     seed: int = SPLIT_SEED,
 ) -> ExplainableBoostingClassifier:
-    """Build v2 EBM: richer 2-way interactions (25, 64 bins) with finer boosting lr=0.03."""
+    """Build a regularized EBM classifier on filtered v2 features."""
     return ExplainableBoostingClassifier(
         interactions=interactions,
         max_bins=max_bins,
@@ -65,9 +66,8 @@ def train(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     n_splits: int = N_SPLITS,
     jobs: int = -1,
-    **model_kwargs,
 ):
-    """Train EBM with 5-fold CV and save oof_ebm.npy / test_ebm.npy."""
+    """Train v3 Dual-Complexity Multi-Seed EBM Bagging Ensemble in logit space."""
     start = perf_counter()
 
     def predict_fold(train_idx, val_idx, seed, fold):
@@ -76,11 +76,42 @@ def train(
             X.iloc[train_idx], y_tr, X.iloc[val_idx], X_test, config=V2_CONFIG
         )
         X_tr, X_val, X_te = _drop_zero_variance(X_tr), _drop_zero_variance(X_val), _drop_zero_variance(X_te)
-        model = build_model(jobs=jobs, seed=seed, **model_kwargs)
+
+        rich_gam = build_model(
+            interactions=25,
+            max_bins=512,
+            max_interaction_bins=64,
+            outer_bags=4,
+            learning_rate=0.03,
+            max_rounds=5000,
+            max_leaves=2,
+            min_samples_leaf=50,
+            jobs=jobs,
+            seed=seed,
+        )
+        compact_gam = build_model(
+            interactions=10,
+            max_bins=512,
+            max_interaction_bins=32,
+            outer_bags=4,
+            learning_rate=0.04,
+            max_rounds=3000,
+            max_leaves=3,
+            min_samples_leaf=50,
+            jobs=jobs,
+            seed=seed + 1982,
+        )
         with threadpool_limits(limits=1, user_api="blas"), parallel_config(prefer="threads"):
-            model.fit(X_tr, y_tr)
-            val_prob = model.predict_proba(X_val)[:, 1]
-            test_prob = model.predict_proba(X_te)[:, 1]
+            rich_gam.fit(X_tr, y_tr)
+            val_a = rich_gam.predict_proba(X_val)[:, 1]
+            test_a = rich_gam.predict_proba(X_te)[:, 1]
+
+            compact_gam.fit(X_tr, y_tr)
+            val_b = compact_gam.predict_proba(X_val)[:, 1]
+            test_b = compact_gam.predict_proba(X_te)[:, 1]
+
+        val_prob = expit(0.60 * to_logits(val_a, len(val_idx)) + 0.40 * to_logits(val_b, len(val_idx)))
+        test_prob = expit(0.60 * to_logits(test_a, len(X_test)) + 0.40 * to_logits(test_b, len(X_test)))
         return val_prob, test_prob
 
     result = run_single_model_cv(

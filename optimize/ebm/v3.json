@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.95003197,
+  "current-score": 0.95011484,
+  "issue": "Một mô hình EBM đơn lẻ với 25 cặp tương tác (outer_bags=4, seed=42) vẫn còn phương sai giữa các fold (Fold 5 giảm từ 0.945278 ở v1 xuống 0.945127 ở v2) và bị lệch nhẹ khi tăng trực tiếp outer_bags=8 trên cùng một cấu hình.",
+  "description": "Áp dụng Bagging & Model Ensemble đa độ phức tạp (Lecture 07): trong mỗi fold kết hợp ở không gian logit theo tỷ lệ 60/40 giữa nhánh rich GAM (interactions=25, max_interaction_bins=64, max_leaves=2, lr=0.03, seed=42) và nhánh compact GAM đa seed (interactions=10, max_interaction_bins=32, max_leaves=3, lr=0.04, seed=2024) trong src/models/ebm.py. OOF ROC-AUC đạt 0.95011484 (+0.00008287 so với v2, +0.00032770 so với v0), PR-AUC tăng lên 0.53033 và LogLoss giảm còn 0.044393."
+}
