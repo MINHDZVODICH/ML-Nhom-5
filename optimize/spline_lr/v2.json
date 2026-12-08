@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.950075,
+  "current-score": 0.95017438,
+  "issue": "Hệ số điều chuẩn L2 mặc định C=1.0 phạt quá nhẹ trên không gian đặc trưng đa cộng tuyến cao (5 cặp cột có |r| >= 0.99 như cvv_retry_count và te_cvv_retry_count, cùng ma trận OneHot thưa), gây phương sai lớn giữa các fold.",
+  "description": "Áp dụng Regularized Logistic Regression (Lecture 07): tăng mạnh phạt L2 bằng cách giảm C từ 1.0 xuống 0.05 (sau khi khảo sát C trong {0.02, 0.05, 0.10, 0.25, 1.0}) và tăng max_iter lên 1000 trong src/models/spline_lr.py. Cả 5 fold đều tăng AUC, giảm LogLoss (0.044533 -> 0.044502) và giảm độ lệch chuẩn giữa các fold."
+}

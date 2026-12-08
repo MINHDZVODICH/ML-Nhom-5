@@ -46,12 +46,12 @@ def build_model(
     columns,
     *,
     logit_te: bool = True,
-    C: float = 1.0,
+    C: float = 0.05,
     n_knots: int = 10,
     degree: int = 3,
-    max_iter: int = 800,
+    max_iter: int = 1000,
 ) -> Pipeline:
-    """Build v1 Spline-LR: drop zero-variance columns and log-scale skewed floats."""
+    """Build v2 Spline-LR: tuned L2 regularization (C=0.05) on filtered log-spline features."""
     categorical = list(CAT_COLS) + list(INT_COLS)
     float_cols = list(FLOAT_COLS)
     te_columns = [col for col in columns if col.startswith(("te_", "orig_te_")) and col not in ZERO_VARIANCE_COLS]
@@ -128,7 +128,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--n-splits", type=int, choices=[5, 10], default=N_SPLITS)
-    parser.add_argument("--C", type=float, default=1.0)
+    parser.add_argument("--C", type=float, default=0.05)
     args = parser.parse_args()
     X, y, X_test = load_data(args.data_dir)
     train(X, y, X_test, output_dir=args.output_dir, n_splits=args.n_splits, C=args.C)
