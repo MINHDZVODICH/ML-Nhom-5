@@ -15,21 +15,34 @@ from ..features import V2_CONFIG, add_fold_features, load_data
 MODEL_NAME = "ebm"
 MEMBER = "Minh"
 
+ZERO_VARIANCE_COLS = (
+    "hours_since_last_txn__hundreds",
+    "distance_from_home_km__hundreds",
+    "velocity_score__hundreds",
+    "velocity_score__round99",
+    "merchant_risk_score__round99",
+)
+
+
+def _drop_zero_variance(frame):
+    drop_cols = [col for col in ZERO_VARIANCE_COLS if col in frame.columns]
+    return frame.drop(columns=drop_cols) if drop_cols else frame
+
 
 def build_model(
     *,
     interactions: int = 10,
-    max_bins: int = 256,
+    max_bins: int = 512,
     max_interaction_bins: int = 32,
     outer_bags: int = 4,
     learning_rate: float = 0.04,
     max_rounds: int = 3000,
-    max_leaves: int = 2,
-    min_samples_leaf: int = 4,
-    jobs: int = 4,
+    max_leaves: int = 3,
+    min_samples_leaf: int = 50,
+    jobs: int = -1,
     seed: int = SPLIT_SEED,
 ) -> ExplainableBoostingClassifier:
-    """Construct the EBM classifier for one fold."""
+    """Build v1 EBM: drop zero-variance features, min_samples_leaf=50, max_bins=512, max_leaves=3."""
     return ExplainableBoostingClassifier(
         interactions=interactions,
         max_bins=max_bins,
@@ -51,7 +64,7 @@ def train(
     *,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     n_splits: int = N_SPLITS,
-    jobs: int = 4,
+    jobs: int = -1,
     **model_kwargs,
 ):
     """Train EBM with 5-fold CV and save oof_ebm.npy / test_ebm.npy."""
@@ -62,6 +75,7 @@ def train(
         X_tr, X_val, X_te = add_fold_features(
             X.iloc[train_idx], y_tr, X.iloc[val_idx], X_test, config=V2_CONFIG
         )
+        X_tr, X_val, X_te = _drop_zero_variance(X_tr), _drop_zero_variance(X_val), _drop_zero_variance(X_te)
         model = build_model(jobs=jobs, seed=seed, **model_kwargs)
         with threadpool_limits(limits=1, user_api="blas"), parallel_config(prefer="threads"):
             model.fit(X_tr, y_tr)
@@ -81,7 +95,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--n-splits", type=int, choices=[5, 10], default=N_SPLITS)
-    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--jobs", type=int, default=-1)
     args = parser.parse_args()
     X, y, X_test = load_data(args.data_dir)
     train(X, y, X_test, output_dir=args.output_dir, n_splits=args.n_splits, jobs=args.jobs)

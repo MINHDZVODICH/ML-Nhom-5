@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.94978714,
+  "current-score": 0.94991935,
+  "issue": "EBM mặc định dùng min_samples_leaf=4 (quá nhỏ so với 560.000 dòng train nên dễ overfit các bin hiếm), max_bins=256 (mất chi tiết phân bố chữ số/float so với histogram 512 bin của GBDT) và vẫn đưa 5 cột phương sai ~0 vào huấn luyện.",
+  "description": "Áp dụng Unsupervised Feature Selection và Regularization kiểm soát độ phức tạp cây (Lecture 07): loại 5 cột zero-variance, tăng min_samples_leaf từ 4 lên 50 để chống overfit lá nhỏ, tăng max_bins từ 256 lên 512 và max_leaves từ 2 lên 3 trong src/models/ebm.py. OOF ROC-AUC tăng +0.00013221 (0.94978714 -> 0.94991935), PR-AUC tăng 0.52764 -> 0.52863, Recall@0.5% tăng 44.26% -> 44.41%."
+}
