@@ -31,18 +31,18 @@ def _drop_zero_variance(frame):
 
 def build_model(
     *,
-    interactions: int = 10,
+    interactions: int = 25,
     max_bins: int = 512,
-    max_interaction_bins: int = 32,
+    max_interaction_bins: int = 64,
     outer_bags: int = 4,
-    learning_rate: float = 0.04,
-    max_rounds: int = 3000,
-    max_leaves: int = 3,
+    learning_rate: float = 0.03,
+    max_rounds: int = 5000,
+    max_leaves: int = 2,
     min_samples_leaf: int = 50,
     jobs: int = -1,
     seed: int = SPLIT_SEED,
 ) -> ExplainableBoostingClassifier:
-    """Build v1 EBM: drop zero-variance features, min_samples_leaf=50, max_bins=512, max_leaves=3."""
+    """Build v2 EBM: richer 2-way interactions (25, 64 bins) with finer boosting lr=0.03."""
     return ExplainableBoostingClassifier(
         interactions=interactions,
         max_bins=max_bins,

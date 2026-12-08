@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.94991935,
+  "current-score": 0.95003197,
+  "issue": "EBM v1 mới chỉ dùng 10 cặp tương tác (max_interaction_bins=32) và learning_rate=0.04 nên chưa nắm bắt đủ các tương tác bậc 2 giữa cột số thực, cờ rủi ro và các khóa chữ số (bias còn cao trên Fold 2–4).",
+  "description": "Áp dụng Bias-Variance Tradeoff (Lecture 07): tăng số cặp tương tác lên 25 với độ phân giải max_interaction_bins=64 (khảo sát cho thấy 35 cặp bắt đầu overfit trên Fold 1), giảm learning_rate từ 0.04 xuống 0.03, tăng max_rounds lên 5000 và giữ max_leaves=2 trơn trong src/models/ebm.py. OOF ROC-AUC vượt mốc 0.950 lên 0.95003197 (+0.00011262), PR-AUC tăng lên 0.52996."
+}
