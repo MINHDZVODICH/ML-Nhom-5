@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0,
+  "current-score": 0.95006996,
+  "issue": "Phiên bản khởi tạo ban đầu (baseline v0) — chưa áp dụng tối ưu hóa chọn lọc đặc trưng hay tinh chỉnh điều chuẩn.",
+  "description": "Khởi tạo Spline-LR mặc định trên 106 đặc trưng v2: B-spline bậc 3 (n_knots=10) cho 6 cột float, OneHot cho cột phân loại và số nguyên, StandardScaler cho logit-TE và hồi quy logistic L2 (C=1.0, solver=lbfgs) chạy Stratified 5-Fold (seed=42)."
+}

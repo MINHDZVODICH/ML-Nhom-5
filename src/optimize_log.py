@@ -10,7 +10,7 @@ import re
 from .config import DEFAULT_OPTIMIZE_DIR
 
 REQUIRED_KEYS = ("member", "last-score", "current-score", "issue", "description")
-VERSION_PATTERN = re.compile(r"^v[1-9]\d*$")
+VERSION_PATTERN = re.compile(r"^v\d+$")
 
 
 def validate_record(record: dict) -> dict:

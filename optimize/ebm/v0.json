@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0,
+  "current-score": 0.94978714,
+  "issue": "Phiên bản khởi tạo ban đầu (baseline v0) — chưa áp dụng tối ưu hóa chọn lọc đặc trưng, điều chuẩn lá hay cân bằng bias-variance.",
+  "description": "Khởi tạo Explainable Boosting Machine (EBM) mặc định trên 106 đặc trưng v2: interactions=10, max_bins=256, max_interaction_bins=32, outer_bags=4, learning_rate=0.04, max_rounds=3000, max_leaves=2, min_samples_leaf=4 chạy Stratified 5-Fold (seed=42)."
+}
