@@ -13,16 +13,33 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
 from threadpoolctl import threadpool_limits
 
-from ..config import CAT_COLS, DEFAULT_OUTPUT_DIR, FLOAT_COLS, INT_COLS, N_SPLITS, PROB_EPS
+from ..config import CAT_COLS, DEFAULT_OUTPUT_DIR, FLOAT_COLS, FLOAT_COLS_2D, INT_COLS, N_SPLITS, PROB_EPS
 from ..cv_runner import run_single_model_cv
 from ..features import V2_CONFIG, add_fold_features, load_data
 
 MODEL_NAME = "spline_lr"
 MEMBER = "Minh"
 
+ZERO_VARIANCE_COLS = frozenset(
+    {
+        "hours_since_last_txn__hundreds",
+        "distance_from_home_km__hundreds",
+        "velocity_score__hundreds",
+        "velocity_score__round99",
+        "merchant_risk_score__round99",
+    }
+)
+SKEWED_FLOAT_INDICES = tuple(list(FLOAT_COLS).index(c) for c in FLOAT_COLS_2D)
+
 
 def _to_logit(values: np.ndarray) -> np.ndarray:
     return logit(np.clip(values, PROB_EPS, 1.0 - PROB_EPS))
+
+
+def _log_transform_skewed(values: np.ndarray) -> np.ndarray:
+    out = np.asarray(values, dtype=np.float64).copy()
+    out[:, SKEWED_FLOAT_INDICES] = np.log1p(np.maximum(out[:, SKEWED_FLOAT_INDICES], 0.0))
+    return out
 
 
 def build_model(
@@ -32,13 +49,17 @@ def build_model(
     C: float = 1.0,
     n_knots: int = 10,
     degree: int = 3,
-    max_iter: int = 600,
+    max_iter: int = 800,
 ) -> Pipeline:
-    """Build the Spline-LR preprocessing + L2 LogisticRegression pipeline."""
+    """Build v1 Spline-LR: drop zero-variance columns and log-scale skewed floats."""
     categorical = list(CAT_COLS) + list(INT_COLS)
     float_cols = list(FLOAT_COLS)
-    te_columns = [col for col in columns if col.startswith(("te_", "orig_te_"))]
-    numeric = [col for col in columns if col not in categorical + float_cols + te_columns]
+    te_columns = [col for col in columns if col.startswith(("te_", "orig_te_")) and col not in ZERO_VARIANCE_COLS]
+    numeric = [
+        col
+        for col in columns
+        if col not in categorical + float_cols + te_columns and col not in ZERO_VARIANCE_COLS
+    ]
     te_steps = [] if logit_te else [FunctionTransformer(_to_logit)]
 
     preprocessor = ColumnTransformer(
@@ -47,6 +68,7 @@ def build_model(
                 "spline",
                 make_pipeline(
                     SimpleImputer(strategy="median", keep_empty_features=True),
+                    FunctionTransformer(_log_transform_skewed),
                     SplineTransformer(
                         n_knots=n_knots,
                         degree=degree,

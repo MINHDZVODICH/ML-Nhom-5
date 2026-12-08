@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.95006996,
+  "current-score": 0.950075,
+  "issue": "Bộ 106 đặc trưng chứa 5 cột phương sai gần bằng 0 (phát hiện bởi src/feature_selection.py) và 4 cột float 2 số lẻ bị lệch phải mạnh, làm các nút quantile của B-spline phân bố kém ở vùng giá trị lớn.",
+  "description": "Áp dụng Unsupervised Feature Selection (Lecture 07): loại 5 cột zero-variance (hours_since_last_txn__hundreds, distance_from_home_km__hundreds, velocity_score__hundreds, velocity_score__round99, merchant_risk_score__round99) và thêm biến đổi log1p cho 4 cột float lệch phải trước SplineTransformer trong src/models/spline_lr.py."
+}
