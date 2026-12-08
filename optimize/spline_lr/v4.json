@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.95028383,
+  "current-score": 0.95032854,
+  "issue": "Hai nhánh v3 vẫn thuần cộng tính (không có tương tác bậc 2 giữa các cờ rủi ro chính như ip_country_mismatch, is_ai_generated_scam_attempt với merchant_category/auth_method/channel) và dùng cùng spline bậc 3.",
+  "description": "Áp dụng Model Ensemble kết hợp Feature Interaction có chọn lọc (Lecture 07): bổ sung nhánh thứ 3 dùng spline bậc 2 (n_knots=15, C=0.03), PolynomialFeatures bậc 2 cho 6 cờ nhị phân (15 cặp tương tác) và 6 tổ hợp cặp tên miền (risk_flag_sum, ip_x_merchant, ip_x_auth, ip_x_channel, scam_x_channel, auth_x_channel), gộp 3 nhánh theo tỷ lệ 0.35 / 0.35 / 0.30 trong không gian logit. OOF ROC-AUC đạt 0.95032854 (+0.00025858 so với baseline), PR-AUC tăng lên 0.52815 và LogLoss giảm xuống 0.044405."
+}

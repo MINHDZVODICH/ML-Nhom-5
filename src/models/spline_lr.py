@@ -11,10 +11,16 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
+from sklearn.preprocessing import (
+    FunctionTransformer,
+    OneHotEncoder,
+    PolynomialFeatures,
+    SplineTransformer,
+    StandardScaler,
+)
 from threadpoolctl import threadpool_limits
 
-from ..config import CAT_COLS, DEFAULT_OUTPUT_DIR, FLOAT_COLS, FLOAT_COLS_2D, INT_COLS, N_SPLITS, PROB_EPS
+from ..config import BOOL_COLS, CAT_COLS, DEFAULT_OUTPUT_DIR, FLOAT_COLS, FLOAT_COLS_2D, INT_COLS, N_SPLITS, PROB_EPS
 from ..cv_runner import run_single_model_cv, to_logits
 from ..features import V2_CONFIG, add_fold_features, build_digit_keys, load_data
 
@@ -54,6 +60,22 @@ def _append_digit_categories(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[st
     return pd.concat([frame, pd.DataFrame(digit_keys, index=frame.index)], axis=1), cols
 
 
+def _append_risk_interactions(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Add compact domain 2-way categorical/flag crosses anchored on top fraud drivers."""
+    ip_flag = frame["ip_country_mismatch"].astype(str)
+    scam_flag = frame["is_ai_generated_scam_attempt"].astype(str)
+    extra = {
+        "risk_flag_sum": frame[list(BOOL_COLS)].sum(axis=1).astype(np.int8),
+        "ip_x_merchant": ip_flag + "_" + frame["merchant_category"].astype(str),
+        "ip_x_auth": ip_flag + "_" + frame["auth_method"].astype(str),
+        "ip_x_channel": ip_flag + "_" + frame["channel"].astype(str),
+        "scam_x_channel": scam_flag + "_" + frame["channel"].astype(str),
+        "auth_x_channel": frame["auth_method"].astype(str) + "_" + frame["channel"].astype(str),
+    }
+    cols = list(extra)
+    return pd.concat([frame, pd.DataFrame(extra, index=frame.index)], axis=1), cols
+
+
 def build_model(
     columns,
     *,
@@ -62,6 +84,7 @@ def build_model(
     n_knots: int = 10,
     degree: int = 3,
     extra_cat_cols: list[str] | None = None,
+    bool_pairwise: bool = False,
     max_iter: int = 1000,
 ) -> Pipeline:
     """Build a regularized Spline-LR pipeline on filtered v2 features."""
@@ -76,33 +99,43 @@ def build_model(
     ]
     te_steps = [] if logit_te else [FunctionTransformer(_to_logit)]
 
-    preprocessor = ColumnTransformer(
-        [
-            (
-                "spline",
-                make_pipeline(
-                    SimpleImputer(strategy="median", keep_empty_features=True),
-                    FunctionTransformer(_log_transform_skewed),
-                    SplineTransformer(
-                        n_knots=n_knots,
-                        degree=degree,
-                        knots="quantile",
-                        include_bias=False,
-                        sparse_output=True,
-                    ),
+    transformers = [
+        (
+            "spline",
+            make_pipeline(
+                SimpleImputer(strategy="median", keep_empty_features=True),
+                FunctionTransformer(_log_transform_skewed),
+                SplineTransformer(
+                    n_knots=n_knots,
+                    degree=degree,
+                    knots="quantile",
+                    include_bias=False,
+                    sparse_output=True,
                 ),
-                float_cols,
             ),
-            ("onehot", OneHotEncoder(handle_unknown="ignore"), categorical),
-            ("te", make_pipeline(*te_steps, StandardScaler()), te_columns),
+            float_cols,
+        ),
+        ("onehot", OneHotEncoder(handle_unknown="ignore"), categorical),
+        ("te", make_pipeline(*te_steps, StandardScaler()), te_columns),
+        (
+            "numeric",
+            make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler()),
+            numeric,
+        ),
+    ]
+    if bool_pairwise:
+        transformers.append(
             (
-                "numeric",
-                make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler()),
-                numeric,
-            ),
-        ],
-        sparse_threshold=1.0,
-    )
+                "bool_pair",
+                make_pipeline(
+                    SimpleImputer(strategy="most_frequent"),
+                    PolynomialFeatures(degree=2, interaction_only=True, include_bias=False),
+                ),
+                list(BOOL_COLS),
+            )
+        )
+
+    preprocessor = ColumnTransformer(transformers, sparse_threshold=1.0)
     return make_pipeline(preprocessor, LogisticRegression(C=C, solver="lbfgs", max_iter=max_iter))
 
 
@@ -114,7 +147,7 @@ def train(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     n_splits: int = N_SPLITS,
 ):
-    """Train v3 Dual-Representation Spline-LR (compact + digit-OHE logit ensemble)."""
+    """Train v4 3-branch Spline-LR ensemble (compact + digit-OHE + selective risk interactions)."""
     start = perf_counter()
 
     def predict_fold(train_idx, val_idx, seed, fold):
@@ -126,22 +159,53 @@ def train(
         X_val_d, _ = _append_digit_categories(X_val)
         X_te_d, _ = _append_digit_categories(X_te)
 
-        compact = build_model(X_tr.columns, logit_te=V2_CONFIG.logit_te, C=0.05, n_knots=10)
-        digit_rich = build_model(
-            X_tr_d.columns, logit_te=V2_CONFIG.logit_te, C=0.02, n_knots=20, extra_cat_cols=digit_cols
-        )
+        X_tr_i, inter_cols = _append_risk_interactions(X_tr)
+        X_val_i, _ = _append_risk_interactions(X_val)
+        X_te_i, _ = _append_risk_interactions(X_te)
+
+        branches = [
+            (
+                0.35,
+                build_model(X_tr.columns, logit_te=V2_CONFIG.logit_te, C=0.05, n_knots=10, degree=3),
+                X_tr,
+                X_val,
+                X_te,
+            ),
+            (
+                0.35,
+                build_model(
+                    X_tr_d.columns, logit_te=V2_CONFIG.logit_te, C=0.02, n_knots=20, degree=3, extra_cat_cols=digit_cols
+                ),
+                X_tr_d,
+                X_val_d,
+                X_te_d,
+            ),
+            (
+                0.30,
+                build_model(
+                    X_tr_i.columns,
+                    logit_te=V2_CONFIG.logit_te,
+                    C=0.03,
+                    n_knots=15,
+                    degree=2,
+                    extra_cat_cols=inter_cols,
+                    bool_pairwise=True,
+                ),
+                X_tr_i,
+                X_val_i,
+                X_te_i,
+            ),
+        ]
+
+        val_logit = np.zeros(len(val_idx), dtype=np.float64)
+        test_logit = np.zeros(len(X_test), dtype=np.float64)
         with threadpool_limits(limits=1, user_api="blas"):
-            compact.fit(X_tr, y_tr)
-            val_a = compact.predict_proba(X_val)[:, 1]
-            test_a = compact.predict_proba(X_te)[:, 1]
+            for weight, model, tr_df, val_df, te_df in branches:
+                model.fit(tr_df, y_tr)
+                val_logit += weight * to_logits(model.predict_proba(val_df)[:, 1], len(val_idx))
+                test_logit += weight * to_logits(model.predict_proba(te_df)[:, 1], len(X_test))
 
-            digit_rich.fit(X_tr_d, y_tr)
-            val_b = digit_rich.predict_proba(X_val_d)[:, 1]
-            test_b = digit_rich.predict_proba(X_te_d)[:, 1]
-
-        val_prob = expit(0.5 * to_logits(val_a, len(val_idx)) + 0.5 * to_logits(val_b, len(val_idx)))
-        test_prob = expit(0.5 * to_logits(test_a, len(X_test)) + 0.5 * to_logits(test_b, len(X_test)))
-        return val_prob, test_prob
+        return expit(val_logit), expit(test_logit)
 
     result = run_single_model_cv(
         MODEL_NAME, y, len(X_test), predict_fold, output_dir=output_dir, n_splits=n_splits
