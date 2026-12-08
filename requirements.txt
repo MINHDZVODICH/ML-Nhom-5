@@ -1,0 +1,9 @@
+pandas>=2.2
+scikit-learn>=1.6
+interpret-core>=0.6
+lightgbm>=4.5
+xgboost>=2.1
+catboost>=1.2
+matplotlib>=3.9
+torch>=2.4
+pytest>=8.0

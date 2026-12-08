@@ -1,0 +1,91 @@
+"""Model 1/6 (Minh): Explainable Boosting Machine (EBM / GAM)."""
+
+import argparse
+from pathlib import Path
+from time import perf_counter
+
+from interpret.glassbox import ExplainableBoostingClassifier
+from joblib import parallel_config
+from threadpoolctl import threadpool_limits
+
+from ..config import DEFAULT_OUTPUT_DIR, N_SPLITS, SPLIT_SEED
+from ..cv_runner import run_single_model_cv
+from ..features import V2_CONFIG, add_fold_features, load_data
+
+MODEL_NAME = "ebm"
+MEMBER = "Minh"
+
+
+def build_model(
+    *,
+    interactions: int = 10,
+    max_bins: int = 256,
+    max_interaction_bins: int = 32,
+    outer_bags: int = 4,
+    learning_rate: float = 0.04,
+    max_rounds: int = 3000,
+    max_leaves: int = 2,
+    min_samples_leaf: int = 4,
+    jobs: int = 4,
+    seed: int = SPLIT_SEED,
+) -> ExplainableBoostingClassifier:
+    """Construct the EBM classifier for one fold."""
+    return ExplainableBoostingClassifier(
+        interactions=interactions,
+        max_bins=max_bins,
+        max_interaction_bins=max_interaction_bins,
+        outer_bags=outer_bags,
+        learning_rate=learning_rate,
+        max_rounds=max_rounds,
+        max_leaves=max_leaves,
+        min_samples_leaf=min_samples_leaf,
+        n_jobs=jobs,
+        random_state=seed,
+    )
+
+
+def train(
+    X,
+    y,
+    X_test,
+    *,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    n_splits: int = N_SPLITS,
+    jobs: int = 4,
+    **model_kwargs,
+):
+    """Train EBM with 5-fold CV and save oof_ebm.npy / test_ebm.npy."""
+    start = perf_counter()
+
+    def predict_fold(train_idx, val_idx, seed, fold):
+        y_tr = y.iloc[train_idx]
+        X_tr, X_val, X_te = add_fold_features(
+            X.iloc[train_idx], y_tr, X.iloc[val_idx], X_test, config=V2_CONFIG
+        )
+        model = build_model(jobs=jobs, seed=seed, **model_kwargs)
+        with threadpool_limits(limits=1, user_api="blas"), parallel_config(prefer="threads"):
+            model.fit(X_tr, y_tr)
+            val_prob = model.predict_proba(X_val)[:, 1]
+            test_prob = model.predict_proba(X_te)[:, 1]
+        return val_prob, test_prob
+
+    result = run_single_model_cv(
+        MODEL_NAME, y, len(X_test), predict_fold, output_dir=output_dir, n_splits=n_splits
+    )
+    print(f"[{MODEL_NAME}] Finished in {perf_counter() - start:.1f}s", flush=True)
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--n-splits", type=int, choices=[5, 10], default=N_SPLITS)
+    parser.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    X, y, X_test = load_data(args.data_dir)
+    train(X, y, X_test, output_dir=args.output_dir, n_splits=args.n_splits, jobs=args.jobs)
+
+
+if __name__ == "__main__":
+    main()

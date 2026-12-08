@@ -1,0 +1,116 @@
+"""Model 2/6 (Minh): Regularized Spline + OneHot + Logit-TE Logistic Regression."""
+
+import argparse
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+from scipy.special import logit
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
+from threadpoolctl import threadpool_limits
+
+from ..config import CAT_COLS, DEFAULT_OUTPUT_DIR, FLOAT_COLS, INT_COLS, N_SPLITS, PROB_EPS
+from ..cv_runner import run_single_model_cv
+from ..features import V2_CONFIG, add_fold_features, load_data
+
+MODEL_NAME = "spline_lr"
+MEMBER = "Minh"
+
+
+def _to_logit(values: np.ndarray) -> np.ndarray:
+    return logit(np.clip(values, PROB_EPS, 1.0 - PROB_EPS))
+
+
+def build_model(
+    columns,
+    *,
+    logit_te: bool = True,
+    C: float = 1.0,
+    n_knots: int = 10,
+    degree: int = 3,
+    max_iter: int = 600,
+) -> Pipeline:
+    """Build the Spline-LR preprocessing + L2 LogisticRegression pipeline."""
+    categorical = list(CAT_COLS) + list(INT_COLS)
+    float_cols = list(FLOAT_COLS)
+    te_columns = [col for col in columns if col.startswith(("te_", "orig_te_"))]
+    numeric = [col for col in columns if col not in categorical + float_cols + te_columns]
+    te_steps = [] if logit_te else [FunctionTransformer(_to_logit)]
+
+    preprocessor = ColumnTransformer(
+        [
+            (
+                "spline",
+                make_pipeline(
+                    SimpleImputer(strategy="median", keep_empty_features=True),
+                    SplineTransformer(
+                        n_knots=n_knots,
+                        degree=degree,
+                        knots="quantile",
+                        include_bias=False,
+                        sparse_output=True,
+                    ),
+                ),
+                float_cols,
+            ),
+            ("onehot", OneHotEncoder(handle_unknown="ignore"), categorical),
+            ("te", make_pipeline(*te_steps, StandardScaler()), te_columns),
+            (
+                "numeric",
+                make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler()),
+                numeric,
+            ),
+        ],
+        sparse_threshold=1.0,
+    )
+    return make_pipeline(preprocessor, LogisticRegression(C=C, solver="lbfgs", max_iter=max_iter))
+
+
+def train(
+    X,
+    y,
+    X_test,
+    *,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    n_splits: int = N_SPLITS,
+    **model_kwargs,
+):
+    """Train Spline-LR with 5-fold CV and save oof_spline_lr.npy / test_spline_lr.npy."""
+    start = perf_counter()
+
+    def predict_fold(train_idx, val_idx, seed, fold):
+        y_tr = y.iloc[train_idx]
+        X_tr, X_val, X_te = add_fold_features(
+            X.iloc[train_idx], y_tr, X.iloc[val_idx], X_test, config=V2_CONFIG
+        )
+        model = build_model(X_tr.columns, logit_te=V2_CONFIG.logit_te, **model_kwargs)
+        with threadpool_limits(limits=1, user_api="blas"):
+            model.fit(X_tr, y_tr)
+            val_prob = model.predict_proba(X_val)[:, 1]
+            test_prob = model.predict_proba(X_te)[:, 1]
+        return val_prob, test_prob
+
+    result = run_single_model_cv(
+        MODEL_NAME, y, len(X_test), predict_fold, output_dir=output_dir, n_splits=n_splits
+    )
+    print(f"[{MODEL_NAME}] Finished in {perf_counter() - start:.1f}s", flush=True)
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--n-splits", type=int, choices=[5, 10], default=N_SPLITS)
+    parser.add_argument("--C", type=float, default=1.0)
+    args = parser.parse_args()
+    X, y, X_test = load_data(args.data_dir)
+    train(X, y, X_test, output_dir=args.output_dir, n_splits=args.n_splits, C=args.C)
+
+
+if __name__ == "__main__":
+    main()
