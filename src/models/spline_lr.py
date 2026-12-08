@@ -5,7 +5,8 @@ from pathlib import Path
 from time import perf_counter
 
 import numpy as np
-from scipy.special import logit
+import pandas as pd
+from scipy.special import expit, logit
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -14,8 +15,8 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTran
 from threadpoolctl import threadpool_limits
 
 from ..config import CAT_COLS, DEFAULT_OUTPUT_DIR, FLOAT_COLS, FLOAT_COLS_2D, INT_COLS, N_SPLITS, PROB_EPS
-from ..cv_runner import run_single_model_cv
-from ..features import V2_CONFIG, add_fold_features, load_data
+from ..cv_runner import run_single_model_cv, to_logits
+from ..features import V2_CONFIG, add_fold_features, build_digit_keys, load_data
 
 MODEL_NAME = "spline_lr"
 MEMBER = "Minh"
@@ -30,6 +31,7 @@ ZERO_VARIANCE_COLS = frozenset(
     }
 )
 SKEWED_FLOAT_INDICES = tuple(list(FLOAT_COLS).index(c) for c in FLOAT_COLS_2D)
+DIGIT_OHE_SUFFIXES = ("__cents", "__tens", "__ones", "__lead", "__tenths", "__hundredths")
 
 
 def _to_logit(values: np.ndarray) -> np.ndarray:
@@ -42,6 +44,16 @@ def _log_transform_skewed(values: np.ndarray) -> np.ndarray:
     return out
 
 
+def _append_digit_categories(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    digit_keys = {
+        f"digit_{name}": vals
+        for name, vals in build_digit_keys(frame).items()
+        if name.endswith(DIGIT_OHE_SUFFIXES)
+    }
+    cols = list(digit_keys)
+    return pd.concat([frame, pd.DataFrame(digit_keys, index=frame.index)], axis=1), cols
+
+
 def build_model(
     columns,
     *,
@@ -49,10 +61,12 @@ def build_model(
     C: float = 0.05,
     n_knots: int = 10,
     degree: int = 3,
+    extra_cat_cols: list[str] | None = None,
     max_iter: int = 1000,
 ) -> Pipeline:
-    """Build v2 Spline-LR: tuned L2 regularization (C=0.05) on filtered log-spline features."""
-    categorical = list(CAT_COLS) + list(INT_COLS)
+    """Build a regularized Spline-LR pipeline on filtered v2 features."""
+    extra_cats = list(extra_cat_cols or [])
+    categorical = list(CAT_COLS) + list(INT_COLS) + extra_cats
     float_cols = list(FLOAT_COLS)
     te_columns = [col for col in columns if col.startswith(("te_", "orig_te_")) and col not in ZERO_VARIANCE_COLS]
     numeric = [
@@ -99,9 +113,8 @@ def train(
     *,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     n_splits: int = N_SPLITS,
-    **model_kwargs,
 ):
-    """Train Spline-LR with 5-fold CV and save oof_spline_lr.npy / test_spline_lr.npy."""
+    """Train v3 Dual-Representation Spline-LR (compact + digit-OHE logit ensemble)."""
     start = perf_counter()
 
     def predict_fold(train_idx, val_idx, seed, fold):
@@ -109,11 +122,25 @@ def train(
         X_tr, X_val, X_te = add_fold_features(
             X.iloc[train_idx], y_tr, X.iloc[val_idx], X_test, config=V2_CONFIG
         )
-        model = build_model(X_tr.columns, logit_te=V2_CONFIG.logit_te, **model_kwargs)
+        X_tr_d, digit_cols = _append_digit_categories(X_tr)
+        X_val_d, _ = _append_digit_categories(X_val)
+        X_te_d, _ = _append_digit_categories(X_te)
+
+        compact = build_model(X_tr.columns, logit_te=V2_CONFIG.logit_te, C=0.05, n_knots=10)
+        digit_rich = build_model(
+            X_tr_d.columns, logit_te=V2_CONFIG.logit_te, C=0.02, n_knots=20, extra_cat_cols=digit_cols
+        )
         with threadpool_limits(limits=1, user_api="blas"):
-            model.fit(X_tr, y_tr)
-            val_prob = model.predict_proba(X_val)[:, 1]
-            test_prob = model.predict_proba(X_te)[:, 1]
+            compact.fit(X_tr, y_tr)
+            val_a = compact.predict_proba(X_val)[:, 1]
+            test_a = compact.predict_proba(X_te)[:, 1]
+
+            digit_rich.fit(X_tr_d, y_tr)
+            val_b = digit_rich.predict_proba(X_val_d)[:, 1]
+            test_b = digit_rich.predict_proba(X_te_d)[:, 1]
+
+        val_prob = expit(0.5 * to_logits(val_a, len(val_idx)) + 0.5 * to_logits(val_b, len(val_idx)))
+        test_prob = expit(0.5 * to_logits(test_a, len(X_test)) + 0.5 * to_logits(test_b, len(X_test)))
         return val_prob, test_prob
 
     result = run_single_model_cv(
@@ -128,10 +155,9 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--n-splits", type=int, choices=[5, 10], default=N_SPLITS)
-    parser.add_argument("--C", type=float, default=0.05)
     args = parser.parse_args()
     X, y, X_test = load_data(args.data_dir)
-    train(X, y, X_test, output_dir=args.output_dir, n_splits=args.n_splits, C=args.C)
+    train(X, y, X_test, output_dir=args.output_dir, n_splits=args.n_splits)
 
 
 if __name__ == "__main__":

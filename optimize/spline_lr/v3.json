@@ -1,0 +1,7 @@
+{
+  "member": "Minh",
+  "last-score": 0.95017438,
+  "current-score": 0.95028383,
+  "issue": "Một mô hình Spline-LR gọn duy nhất (n_knots=10, không có OneHot cho các khóa chữ số) bị sai số xấp xỉ (bias) trên các mẫu phi đơn điệu ở cấp độ chữ số như __cents, __tens, __ones, __lead; ngược lại thêm trực tiếp 30 khóa chữ số vào 1 mô hình đơn lẻ làm tăng phương sai.",
+  "description": "Áp dụng Model Ensemble (Lecture 07): kết hợp trong không gian logit 50/50 giữa nhánh gọn phương sai thấp (n_knots=10, C=0.05) và nhánh giàu biểu diễn (n_knots=20, C=0.02, bổ sung OneHot cho 30 khóa chữ số bậc thấp/trung bình) trong src/models/spline_lr.py. OOF ROC-AUC tăng +0.00010945, PR-AUC tăng 0.52648 -> 0.52780, Recall@0.5% tăng 44.27% -> 44.49%."
+}
