@@ -1,0 +1,7 @@
+{
+  "member": "Tường",
+  "last-score": 0.95051460,
+  "current-score": 0.95058225,
+  "issue": "Cải thiện so với v1 nhờ bỏ num_leaves=5, nhưng tăng reg_lambda=15.0 và giảm colsample_bytree=0.65 làm mô hình hơi underfit so với v0 (0.95065515).",
+  "description": "Giữ num_leaves=3, loại bỏ 5 cột near-zero variance, tăng điều chuẩn (reg_alpha=3.0, reg_lambda=15.0, min_child_samples=60, colsample_bytree=0.65, learning_rate=0.035)."
+}

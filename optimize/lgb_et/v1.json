@@ -1,0 +1,7 @@
+{
+  "member": "Tường",
+  "last-score": 0.95065515,
+  "current-score": 0.95051460,
+  "issue": "Thêm cấu hình num_leaves=5 vào ensemble làm tăng độ phức tạp quá mức, dẫn đến giảm nhẹ ROC-AUC so với v0 (0.95065515).",
+  "description": "Loại bỏ 5 cột near-zero variance và thử nghiệm dual-complexity bagging trong không gian logit (num_leaves=3 và num_leaves=5, reg_alpha=3.0/4.0, reg_lambda=15.0/20.0, learning_rate=0.035)."
+}

@@ -5,6 +5,8 @@ from pathlib import Path
 from time import perf_counter
 
 import lightgbm as lgb
+import numpy as np
+from scipy.special import expit, logit
 
 from ..config import DEFAULT_OUTPUT_DIR, N_SPLITS, SPLIT_SEED
 from ..cv_runner import run_single_model_cv
@@ -13,6 +15,14 @@ from ..features import V2_CONFIG, add_fold_features, load_data
 MODEL_NAME = "lgb_et"
 MEMBER = "Tường"
 
+ZERO_VAR_COLS = [
+    "hours_since_last_txn__hundreds",
+    "distance_from_home_km__hundreds",
+    "velocity_score__hundreds",
+    "velocity_score__round99",
+    "merchant_risk_score__round99",
+]
+
 
 def build_model(
     *,
@@ -20,20 +30,26 @@ def build_model(
     device: str = "cpu",
     jobs: int = 6,
     rounds: int = 5000,
+    num_leaves: int = 3,
+    min_child_samples: int = 60,
+    colsample_bytree: float = 0.65,
+    reg_alpha: float = 3.0,
+    reg_lambda: float = 15.0,
+    learning_rate: float = 0.035,
 ) -> lgb.LGBMClassifier:
-    """Build the 3-leaf Extra Trees LightGBM classifier."""
+    """Build an Extra Trees LightGBM classifier."""
     return lgb.LGBMClassifier(
         n_estimators=rounds,
-        learning_rate=0.04,
-        num_leaves=3,
+        learning_rate=learning_rate,
+        num_leaves=num_leaves,
         extra_trees=True,
         max_bin=255 if device == "gpu" else 511,
-        min_child_samples=50,
+        min_child_samples=min_child_samples,
         subsample=0.8,
         subsample_freq=1,
-        colsample_bytree=0.7,
-        reg_alpha=2.0,
-        reg_lambda=10.0,
+        colsample_bytree=colsample_bytree,
+        reg_alpha=reg_alpha,
+        reg_lambda=reg_lambda,
         random_state=seed,
         n_jobs=jobs,
         verbosity=-1,
@@ -62,15 +78,31 @@ def train(
         X_tr, X_val, X_te = add_fold_features(
             X.iloc[train_idx], y_tr, X.iloc[val_idx], X_test, config=V2_CONFIG
         )
-        model = build_model(seed=seed, device=device, jobs=jobs, rounds=rounds)
-        model.fit(
-            X_tr,
-            y_tr,
-            eval_set=[(X_val, y_val)],
-            eval_metric="auc",
-            callbacks=[lgb.early_stopping(patience, verbose=False)],
-        )
-        return model.predict_proba(X_val)[:, 1], model.predict_proba(X_te)[:, 1]
+        drop_cols = [c for c in ZERO_VAR_COLS if c in X_tr.columns]
+        if drop_cols:
+            X_tr = X_tr.drop(columns=drop_cols)
+            X_val = X_val.drop(columns=drop_cols)
+            X_te = X_te.drop(columns=drop_cols)
+
+        configs = [
+            dict(num_leaves=3, min_child_samples=60, colsample_bytree=0.65, reg_alpha=3.0, reg_lambda=15.0, learning_rate=0.035),
+        ]
+        val_logits = np.zeros(len(X_val), dtype=np.float64)
+        te_logits = np.zeros(len(X_te), dtype=np.float64)
+        for idx, cfg in enumerate(configs):
+            model = build_model(seed=seed + idx * 17, device=device, jobs=jobs, rounds=rounds, **cfg)
+            model.fit(
+                X_tr,
+                y_tr,
+                eval_set=[(X_val, y_val)],
+                eval_metric="auc",
+                callbacks=[lgb.early_stopping(patience, verbose=False)],
+            )
+            val_p = np.clip(model.predict_proba(X_val)[:, 1], 1e-6, 1.0 - 1e-6)
+            te_p = np.clip(model.predict_proba(X_te)[:, 1], 1e-6, 1.0 - 1e-6)
+            val_logits += logit(val_p) / len(configs)
+            te_logits += logit(te_p) / len(configs)
+        return expit(val_logits), expit(te_logits)
 
     result = run_single_model_cv(
         MODEL_NAME, y, len(X_test), predict_fold, output_dir=output_dir, n_splits=n_splits, seeds=seeds
