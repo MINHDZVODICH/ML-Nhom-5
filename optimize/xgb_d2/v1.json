@@ -1,0 +1,7 @@
+{
+  "member": "Tường",
+  "last-score": 0.95064086,
+  "current-score": 0.95013836,
+  "issue": "Thêm cấu hình max_depth=3 làm cây sâu hơn và overfit trên tập dữ liệu này, kéo điểm ROC-AUC xuống còn 0.95013836.",
+  "description": "Loại bỏ 5 cột near-zero variance và thử nghiệm dual-complexity bagging trong không gian logit (max_depth=2 và max_depth=3, reg_alpha=3.0/4.0, reg_lambda=15.0/20.0, learning_rate=0.035) trên CUDA."
+}

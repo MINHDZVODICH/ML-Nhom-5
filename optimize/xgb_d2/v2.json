@@ -1,0 +1,7 @@
+{
+  "member": "Tường",
+  "last-score": 0.95013836,
+  "current-score": 0.95058291,
+  "issue": "Cải thiện rõ rệt so với v1 nhờ loại bỏ max_depth=3, nhưng điều chuẩn reg_lambda=15.0 và colsample_bytree=0.65 hơi mạnh so với v0 (0.95064086).",
+  "description": "Giữ max_depth=2, loại bỏ 5 cột near-zero variance, tăng điều chuẩn (reg_alpha=3.0, reg_lambda=15.0, min_child_weight=25, colsample_bytree=0.65, learning_rate=0.035) trên CUDA."
+}

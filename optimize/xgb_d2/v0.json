@@ -1,0 +1,7 @@
+{
+  "member": "Tường",
+  "last-score": 0,
+  "current-score": 0.95064086,
+  "issue": "Phiên bản khởi tạo ban đầu (baseline v0) — chưa loại bỏ các cột near-zero variance, chưa tối ưu độ phức tạp cây, điều chuẩn và bagging đa độ phức tạp.",
+  "description": "Khởi tạo XGBoost depth-2 (xgb_d2) mặc định trên 106 đặc trưng v2: max_depth=2, learning_rate=0.04, subsample=0.8, colsample_bytree=0.7, min_child_weight=50, reg_alpha=2.0, reg_lambda=10.0, rounds=5000, patience=100, Stratified 5-Fold với 3 seeds (42, 2024, 2026) trên CUDA."
+}
