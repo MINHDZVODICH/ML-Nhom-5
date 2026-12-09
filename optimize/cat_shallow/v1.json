@@ -1,0 +1,7 @@
+{
+  "member": "Tường",
+  "last-score": 0.95059777,
+  "current-score": 0.95060254,
+  "issue": "Tăng điểm ROC-AUC so với v0 (0.95059777 -> 0.95060254) nhờ loại bỏ 5 cột near-zero variance và tăng điều chuẩn L2.",
+  "description": "Loại bỏ 5 cột near-zero variance, điều chỉnh l2_leaf_reg=15 và learning_rate=0.04 trên CatBoost Lossguide (max_leaves=3, max_ctr_complexity=2) chạy CUDA."
+}

@@ -14,6 +14,13 @@ from ..features import V1_CONFIG, V2_CONFIG, add_fold_features, get_folds, load_
 
 MODEL_NAME = "cat_shallow"
 MEMBER = "Tường"
+ZERO_VAR_COLS = [
+    "hours_since_last_txn__hundreds",
+    "distance_from_home_km__hundreds",
+    "velocity_score__hundreds",
+    "velocity_score__round99",
+    "merchant_risk_score__round99",
+]
 DEFAULT_CAT_PARAMS = {"grow_policy": "Lossguide", "max_leaves": 3, "max_ctr_complexity": 2}
 CAT_TRIALS = [
     {"grow_policy": "SymmetricTree", "depth": 4, "max_ctr_complexity": 4},
@@ -36,7 +43,9 @@ def _prepare_cat_frame(frame):
         for col in CAT_COLS
         if frame[col].isna().any()
     }
-    return frame.assign(**missing) if missing else frame
+    if missing:
+        frame = frame.assign(**missing)
+    return frame.drop(columns=[c for c in ZERO_VAR_COLS if c in frame.columns])
 
 
 def build_model(
@@ -53,8 +62,8 @@ def build_model(
     return CatBoostClassifier(
         **params,
         iterations=rounds,
-        learning_rate=0.05,
-        l2_leaf_reg=10,
+        learning_rate=0.04,
+        l2_leaf_reg=15,
         border_count=254,
         cat_features=list(CAT_COLS),
         eval_metric="Logloss",
