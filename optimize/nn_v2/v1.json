@@ -1,0 +1,7 @@
+{
+  "member": "Tùng",
+  "last-score": 0.9491899,
+  "current-score": 0.94948329,
+  "issue": "Tăng đều cả 5 chỉ số so với v0 (ROC-AUC 0.94918990 -> 0.94948329, Fold Std giảm 0.003350 -> 0.003328) nhờ loại đa cộng tuyến |r|>=0.99, thêm PLR embeddings và dual-complexity 5-seed bagging.",
+  "description": "Loại 4 cột đa cộng tuyến trùng lặp (logcount_cvv_retry_count, logcount_prior_disputes, cvv_retry_count, prior_disputes) khỏi nhánh số liên tục trong khi giữ INT_COLS embeddings và te_* log-odds; bổ sung PeriodicEmbeddings (PLR, n_bins=16, d_emb=8) cho FLOAT_COLS, Dropout(0.10) đầu vào Deep, và 5-seed dual-complexity bagging (seeds 42, 2024, 2026, 777, 1337 với residual_scale 0.25..0.50, epochs=22, patience=7) trên CUDA: OOF ROC-AUC=0.94948329, PR-AUC=0.52396, LogLoss=0.044704, Rec@0.5%=44.09%."
+}
