@@ -74,7 +74,18 @@ def fit_meta(method: str, X: np.ndarray, y: np.ndarray, *, seed: int = SPLIT_SEE
     """Fit a Level-2 meta-learner on the OOF logit matrix."""
     n_models = X.shape[1]
     if method == "logistic_l2":
-        model = LogisticRegression(C=1.0, solver="lbfgs", max_iter=500).fit(X, y)
+        min_class_count = int(np.bincount(np.asarray(y, dtype=int)).min()) if len(y) else 0
+        best_c = 1.0
+        if len(y) >= 100 and min_class_count >= 5:
+            X_tr, X_va, y_tr, y_va = train_test_split(X, y, test_size=0.2, stratify=y, random_state=seed)
+            best_auc = -1.0
+            for c_val in (0.01, 0.05, 0.1, 0.5, 1.0, 5.0):
+                cand = LogisticRegression(C=c_val, solver="lbfgs", max_iter=500).fit(X_tr, y_tr)
+                auc = roc_auc_score(y_va, cand.predict_proba(X_va)[:, 1])
+                if auc > best_auc:
+                    best_auc = auc
+                    best_c = c_val
+        model = LogisticRegression(C=best_c, solver="lbfgs", max_iter=500).fit(X, y)
         return model.coef_[0], float(model.intercept_[0])
     if method == "slsqp":
         def objective(weights):
@@ -91,24 +102,27 @@ def fit_meta(method: str, X: np.ndarray, y: np.ndarray, *, seed: int = SPLIT_SEE
             method="SLSQP",
             bounds=[(0.0, 1.0)] * n_models,
             constraints=constraints,
-            options={"ftol": 1e-10},
+            options={"ftol": 1e-10, "maxiter": 200},
         )
-        if not fit.success:
+        w = np.clip(fit.x, 0.0, 1.0)
+        if not fit.success and not (np.all(np.isfinite(w)) and w.sum() > 0.0):
             raise RuntimeError(f"SLSQP failed: {fit.message}")
-        return fit.x / fit.x.sum(), 0.0
+        return w / w.sum(), 0.0
     if method == "hill_climb":
-        if len(y) > 60_000:
-            X, _, y, _ = train_test_split(X, y, train_size=60_000, stratify=y, random_state=seed)
+        if len(y) > 150_000:
+            X, _, y, _ = train_test_split(X, y, train_size=150_000, stratify=y, random_state=seed)
         running = np.zeros(len(y))
         votes = np.zeros(n_models)
         best_score, best_weights = -1.0, votes.copy()
-        for step in range(1, 13):
+        for step in range(1, 41):
             scores = [roc_auc_score(y, running + X[:, i]) for i in range(n_models)]
             pick = int(np.argmax(scores))
             running += X[:, pick]
             votes[pick] += 1.0
-            if scores[pick] > best_score:
+            if scores[pick] > best_score + 1e-7:
                 best_score, best_weights = scores[pick], votes / step
+            elif step >= 12 and scores[pick] <= best_score:
+                break
         return best_weights, 0.0
     raise ValueError(f"Unknown meta learner: {method}")
 

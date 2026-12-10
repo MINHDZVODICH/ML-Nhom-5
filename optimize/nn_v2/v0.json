@@ -1,0 +1,7 @@
+{
+  "member": "Tùng",
+  "last-score": 0.0,
+  "current-score": 0.9491899,
+  "issue": "Phiên bản khởi tạo baseline v0 trên bộ 106 đặc trưng v2 (đã loại 5 cột near-zero variance và thêm val-AUC checkpointing); chưa lọc các cặp đa cộng tuyến |r| >= 0.99 và mới dùng 3 init seeds.",
+  "description": "WideDeep (width=192, embedding_dim=8, 2x ResBlock dropout=0.20, residual_scale=0.35) + TabularEncoder (5-quantile hinges, tỷ lệ log1p & sin/cos thời gian, Digit-Key Embeddings), AdamW (lr=0.0015, weight_decay=5e-4, CosineAnnealingLR epochs=20, patience=6, batch_size=4096), Stratified 5-Fold x 3 seeds (42, 2024, 2026) trên CUDA: OOF ROC-AUC=0.94918990, PR-AUC=0.52356, LogLoss=0.044756, Rec@0.5%=44.02% (199.9s)."
+}
