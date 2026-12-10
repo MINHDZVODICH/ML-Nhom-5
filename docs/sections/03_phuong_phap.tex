@@ -1,0 +1,42 @@
+\section{Phương pháp và Kiến trúc Hệ thống}
+\label{sec:method}
+
+\subsection{Quy trình Kiểm định Chéo và Chống Rò rỉ Dữ liệu}
+Tất cả 6 mô hình đều được đánh giá trên cùng một chiến lược kiểm định chéo \emph{Stratified 5-Fold Cross-Validation} với hạt giống cố định (\texttt{seed=42}) thông qua bộ khung dùng chung (\texttt{src/cv\_runner.py} và \texttt{src/evaluate.py}). Đối với các mô hình huấn luyện nhiều hạt giống (multi-seed bagging), xác suất dự đoán $p \in (0, 1)$ được tổng hợp trong không gian logit:
+\begin{equation}
+    \hat{p} = \sigma\left(\frac{1}{M}\sum_{m=1}^{M} \operatorname{logit}(p_m)\right),
+    \label{eq:logit_avg}
+\end{equation}
+trong đó $\operatorname{logit}(p) = \ln\frac{p}{1-p}$ và $\sigma(z) = \frac{1}{1+e^{-z}}$.
+
+\subsection{Các Họ Mô hình Nền}
+
+\subsubsection{Nhóm Mô hình Cộng tính và Tuyến tính (Minh)}
+% [TODO - Minh]: Bổ sung chi tiết kỹ thuật và quá trình tối ưu EBM (v0->v3) và Spline LR (v0->v4).
+\begin{itemize}
+    \item \textbf{Explainable Boosting Machine (EBM)~\cite{nori2019interpretml}:} Mô hình cộng tính tổng quát có khả năng giải thích cao (GAM + tương tác cặp). Phiên bản tối ưu \texttt{v3} kết hợp 2 nhánh đa độ phức tạp trong không gian logit theo tỷ lệ 60/40 giữa nhánh rich GAM (25 tương tác, \texttt{max\_leaves=2}) và nhánh compact GAM đa seed (10 tương tác, \texttt{max\_leaves=3}).
+    \item \textbf{Spline Logistic Regression (\texttt{spline\_lr}):} Kết hợp biến đổi Spline phi tuyến cho biến số với hồi quy logistic điều chuẩn L2. Phiên bản tối ưu \texttt{v4} ghép 3 nhánh (spline bậc 3 và bậc 2 kết hợp tương tác đa thức bậc 2 trên 6 cờ rủi ro nhị phân) theo tỷ lệ 0.35 / 0.35 / 0.30.
+\end{itemize}
+
+\subsubsection{Nhóm Mô hình Cây Tăng cường Độ dốc Nông (Tường)}
+Trong bài toán phát hiện gian lận trên dữ liệu bảng có nhiễu nhãn và tỷ lệ lớp dương thấp, các mô hình cây tăng cường độ dốc (Gradient Boosted Decision Trees -- GBDT) với cây sâu thường nhanh chóng khớp nhiễu (overfitting) tại các nhánh ít mẫu. Do đó, nhóm tập trung xây dựng 3 họ GBDT bổ trợ nhau với \emph{kiến trúc cây rất nông} (shallow trees, tương ứng với các tương tác bậc thấp $\le 2$) kết hợp điều chuẩn hàm mục tiêu:
+\begin{equation}
+    \mathcal{L}^{(t)} = \sum_{i=1}^{n} \ell\big(y_i, \hat{y}_i^{(t-1)} + f_t(\mathbf{x}_i)\big) + \alpha \sum_{j=1}^{T}|w_j| + \frac{1}{2}\lambda \sum_{j=1}^{T} w_j^2,
+    \label{eq:gbdt_obj}
+\end{equation}
+trong đó $f_t$ là cây quyết định tại bước $t$ có $T$ lá với trọng số lá $w_j$, còn $\alpha$ và $\lambda$ lần lượt là hệ số điều chuẩn $L_1$ và $L_2$. Cả 3 mô hình đều loại bỏ 5 đặc trưng phương sai gần bằng 0 (near-zero variance) từ mô-đun chọn lọc đặc trưng và huấn luyện đa hạt giống (\texttt{seeds = \{42, 2024, 2026\}}) rồi gộp dự đoán trong không gian logit theo công thức~\eqref{eq:logit_avg}:
+\begin{itemize}
+    \item \textbf{LightGBM Extra Trees (\texttt{lgb\_et})~\cite{ke2017lightgbm}:} Sử dụng cơ chế chia nhánh ngẫu nhiên cực đại (\texttt{extra\_trees=True}) kết hợp phát triển cây theo lá với chỉ \texttt{num\_leaves=3} (tối đa 2 phép chia mỗi cây) và độ phân giải biểu đồ tần suất \texttt{max\_bin=511}. Cơ chế ngẫu nhiên ngưỡng chia giúp giảm mạnh phương sai (variance) so với GBDT thông thường, đồng thời áp dụng lấy mẫu con (\texttt{subsample=0.8}, \texttt{colsample\_bytree=0.65}), ràng buộc số mẫu tối thiểu mỗi lá (\texttt{min\_child\_samples=60}) và điều chuẩn mạnh (\texttt{reg\_alpha=3.0}, \texttt{reg\_lambda=15.0}, \texttt{learning\_rate=0.035}).
+    \item \textbf{XGBoost Depth-2 (\texttt{xgb\_d2})~\cite{chen2016xgboost}:} Xây dựng cây theo chiều sâu bằng thuật toán histogram trên GPU (\texttt{tree\_method="hist"}, \texttt{max\_bin=512}, hỗ trợ trực tiếp biến phân loại \texttt{enable\_categorical=True}). Giới hạn \texttt{max\_depth=2} ép mỗi cây chỉ học tối đa tương tác cặp bậc 2 giữa các đặc trưng, kết hợp điều chuẩn $L_1/L_2$ (\texttt{reg\_alpha=3.0}, \texttt{reg\_lambda=15.0}), ngưỡng tổng Hessian lá (\texttt{min\_child\_weight=25}) và dừng sớm (\texttt{patience=100}).
+    \item \textbf{CatBoost Shallow (\texttt{cat\_shallow})~\cite{prokhorenkova2018catboost}:} Khác với LightGBM và XGBoost, CatBoost sử dụng cơ chế mã hóa thống kê mục tiêu có thứ tự (Ordered Target Statistics) cho các cột phân loại gốc (\texttt{CAT\_COLS}) với \texttt{max\_ctr\_complexity=2} và xử lý giá trị khuyết bằng nhãn đặc biệt \texttt{\_\_missing\_\_}. Mô hình dùng chính sách phát triển cây \texttt{Lossguide} với \texttt{max\_leaves=3}, \texttt{border\_count=254}, tốc độ học \texttt{learning\_rate=0.04} và điều chuẩn $L_2$ tăng cường (\texttt{l2\_leaf\_reg=15}) trên GPU.
+\end{itemize}
+
+\subsubsection{Nhóm Mô hình Học sâu (Tùng)}
+% [TODO - Tùng]: Điền chi tiết kiến trúc Wide & Deep (src/models/nn_v2.py), hàm mất mát, optimizer, learning rate schedule và các vòng tối ưu.
+\begin{itemize}
+    \item \textbf{Wide \& Deep Neural Network (\texttt{nn\_v2})~\cite{cheng2016wide}:} Kiến trúc kết hợp nhánh rộng (Wide) học các đặc trưng tuyến tính/rời rạc và nhánh sâu (Deep) học biểu diễn phi tuyến qua các tầng ẩn có chuẩn hóa và Dropout trên PyTorch.
+\end{itemize}
+
+\subsection{Tổng hợp Đa mô hình (Meta-Stacking)}
+% [TODO - Tùng]: Mô tả chi tiết thuật toán meta-learner trong src/stacking.py và trọng số các mô hình thành phần.
+Các dự đoán ngoài mẫu (OOF) của 6 mô hình nền được đưa vào bộ học tầng hai (Meta-Learner)~\cite{wolpert1992stacked} để khai thác tính bổ trợ giữa các họ mô hình khác nhau, từ đó tạo ra dự đoán cuối cùng cho tập kiểm tra (\texttt{submission.csv}).

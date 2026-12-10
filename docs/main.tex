@@ -1,0 +1,188 @@
+\documentclass[9pt, conference, a4paper, compsocconf]{IEEEtran}
+\usepackage{amsmath,amsxtra,amssymb,amsthm,latexsym,amscd,amsfonts}
+\usepackage[utf8]{vietnam}
+\usepackage[top=2.7cm, bottom = 5.4cm, left=2.72cm, right = 2.85cm]{geometry}
+\headsep = 0.7cm
+\headheight = 1.0cm
+\footskip = 1.0cm
+\voffset = -0.74 cm
+
+\usepackage{balance}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\usepackage{cite}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\usepackage{multirow}
+\usepackage{subcaption}
+\pgfplotsset{compat=1.17}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes, calc, fit}
+%\usepackage[english]{babel} % Bỏ comment nếu viết bằng tiếng Anh
+
+\renewcommand{\sectionmark}[1]{\markright{\MakeUppercase{#1}}}
+\renewcommand{\headrulewidth}{0pt}
+
+\ifCLASSINFOpdf
+  \DeclareGraphicsExtensions{.pdf,.jpeg,.png,.jpg}
+\else
+  \DeclareGraphicsExtensions{.eps}
+\fi
+\usepackage{array}
+\usepackage{url}
+
+\usepackage{caption}
+\captionsetup{
+  font={footnotesize},
+  justification=centering,
+  singlelinecheck=false
+}
+
+\makeatletter
+\def\ps@IEEEtitlepagestyle{%
+  \def\@oddhead{\hfil \small{\textit{Báo cáo Bài tập lớn Môn Học máy (Machine Learning) — Nhóm 5}}\hfil}%
+  \def\@evenhead{\hfil \small{\textit{Báo cáo Bài tập lớn Môn Học máy (Machine Learning) — Nhóm 5}}\hfil}%
+  \def\@oddfoot{\scriptsize \thepage \hfil}%
+  \def\@evenfoot{\scriptsize \hfil \thepage}%
+}
+
+\def\@maketitle{%
+  \newpage
+  \null
+  \begin{center}%
+    {%
+      \fontsize{16}{18}\selectfont
+      \bfseries \@title \par
+    }%
+    \vskip 4em%
+    {%
+      \fontsize{9}{3.5}\selectfont
+      \begin{tabular}[t]{c}%
+        \@author
+      \end{tabular}\par
+    }%
+  \end{center}%
+  \par
+}
+
+\renewenvironment{abstract}
+  {\normalfont
+   \@IEEEabskeysecsize
+   \setlength{\parindent}{0pt}
+   \noindent
+   \if@twocolumn
+     \bfseries\textit{\abstractname}:
+   \else
+     \begin{center}\textbf{\abstractname}\end{center}
+   \fi}
+  {\par}
+
+\renewenvironment{IEEEkeywords}
+  {\normalfont
+   \@IEEEabskeysecsize
+   \vspace{0.3em}
+   \setlength{\parindent}{0pt}
+   \noindent
+   {\bfseries\itshape \IEEEkeywordsname: }\ignorespaces}
+  {\par}
+
+\def\IEEEbibitemsep{1.5pt plus .5pt}
+
+\AtBeginDocument{
+  \renewcommand{\abstractname}{Tóm tắt}
+}
+\renewcommand{\IEEEkeywordsname}{Từ khóa}
+\makeatother
+
+\begin{document}
+\pagenumbering{gobble}
+\fontsize{9}{10}
+\selectfont
+
+\fancyhead[RE,LO]{\centering{\small{\textit{Báo cáo Bài tập lớn Môn Học máy (Machine Learning) — Nhóm 5}}}}
+
+% =====================================================================
+% TIÊU ĐỀ BÀI BÁO (Nhóm có thể chỉnh sửa lại tên đề tài cho phù hợp)
+% =====================================================================
+\title{Phát hiện Gian lận Giao dịch Thẻ tín dụng bằng Phương pháp Kết hợp Đa mô hình trên Dữ liệu Bảng}
+
+% =====================================================================
+% THÔNG TIN TÁC GIẢ (Cập nhật họ tên đầy đủ, khoa/trường và email)
+% =====================================================================
+\author{
+  \IEEEauthorblockN{
+    [Họ và tên Minh]\IEEEauthorrefmark{1},
+    [Họ và tên Tường]\IEEEauthorrefmark{1},
+    [Họ và tên Tùng]\IEEEauthorrefmark{1}
+  }
+  \IEEEauthorblockA{\IEEEauthorrefmark{1}[Tên Khoa / Trường Đại học — Nhóm 5, Môn Học máy (Machine Learning)]}
+  \IEEEauthorblockA{Email: \{minh, tuong, tung\}@domain.edu.vn}
+}
+
+\maketitle
+
+% =====================================================================
+% TÓM TẮT & TỪ KHÓA (Không dùng ký tự đặc biệt hoặc công thức toán)
+% =====================================================================
+\begin{abstract}
+Phát hiện gian lận giao dịch thẻ tín dụng là một bài toán phân loại nhị phân quan trọng trong lĩnh vực tài chính với đặc trưng mất cân bằng lớp nghiêm trọng và sự đa dạng trong hành vi gian lận. Trong báo cáo này, chúng tôi trình bày một quy trình học máy chuẩn hóa gồm 5 giai đoạn cho tập dữ liệu cuộc thi Kaggle Playground Series S6E11. Hệ thống kết hợp kỹ thuật tạo và chọn lọc đặc trưng chống rò rỉ dữ liệu với 6 mô hình nền thuộc 3 họ kiến trúc bổ trợ nhau: mô hình cộng tính và tuyến tính (Explainable Boosting Machine, Spline Logistic Regression), mô hình cây tăng cường độ dốc nông (LightGBM Extra Trees, XGBoost Depth-2, CatBoost Lossguide), và mô hình học sâu (Wide and Deep Neural Network). Các dự đoán ngoài mẫu (out-of-fold) được tổng hợp trong không gian logit thông qua kỹ thuật Meta-Stacking trên cùng một bộ chia Stratified 5-Fold. Kết quả thực nghiệm cho thấy từng mô hình đơn lẻ đạt chỉ số ROC-AUC trên 0.950 và phương pháp kết hợp đa mô hình giúp cải thiện độ ổn định cũng như khả năng tổng quát hóa.
+\end{abstract}
+
+\begin{IEEEkeywords}
+\textbf{\textit{phát hiện gian lận thẻ tín dụng; học máy trên dữ liệu bảng; chọn lọc đặc trưng; GBDT; học sâu; meta-stacking.}}
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+% =====================================================================
+% CÁC PHẦN NỘI DUNG CHÍNH (Tách file trong thư mục sections/ để dễ cộng tác Git)
+% =====================================================================
+\input{sections/01_gioi_thieu}
+\input{sections/02_du_lieu_dac_trung}
+\input{sections/03_phuong_phap}
+\input{sections/04_thuc_nghiem}
+\input{sections/05_ket_luan}
+
+% =====================================================================
+% LỜI CẢM ƠN
+% =====================================================================
+\section*{Lời cảm ơn}
+Nhóm tác giả xin gửi lời cảm ơn chân thành đến [Tên giảng viên hướng dẫn] đã tận tình hướng dẫn và cung cấp các kiến thức nền tảng về học máy, chọn lọc đặc trưng và tối ưu hóa mô hình trong suốt quá trình thực hiện bài tập lớn này.
+
+\balance
+
+% =====================================================================
+% TÀI LIỆU THAM KHẢO
+% =====================================================================
+\begin{thebibliography}{9}
+
+\bibitem{kaggle_s6e11}
+Kaggle, ``Playground Series -- Season 6, Episode 11: Credit Card Fraud Detection,'' 2026. [Online]. Available: \url{https://www.kaggle.com/competitions/playground-series-s6e11}
+
+\bibitem{ke2017lightgbm}
+G.~Ke \emph{et al.}, ``LightGBM: A Highly Efficient Gradient Boosting Decision Tree,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~30, 2017.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin, ``XGBoost: A Scalable Tree Boosting System,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp.~785--794.
+
+\bibitem{prokhorenkova2018catboost}
+L.~Prokhorenkova \emph{et al.}, ``CatBoost: Unbiased Boosting with Categorical Features,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~31, 2018.
+
+\bibitem{nori2019interpretml}
+H.~Nori, S.~Jenkins, P.~Koch, and R.~Caruana, ``InterpretML: A Unified Framework for Machine Learning Interpretability,'' \emph{arXiv preprint arXiv:1909.09223}, 2019.
+
+\bibitem{cheng2016wide}
+H.-T.~Cheng \emph{et al.}, ``Wide \& Deep Learning for Recommender Systems,'' in \emph{Proc. 1st Workshop on Deep Learning for Recommender Systems}, 2016, pp.~7--10.
+
+\bibitem{wolpert1992stacked}
+D.~H.~Wolpert, ``Stacked Generalization,'' \emph{Neural Networks}, vol.~5, no.~2, pp.~241--259, 1992.
+
+\end{thebibliography}
+
+\end{document}

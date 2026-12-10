@@ -1,0 +1,23 @@
+{
+  "training_signature": "e3e099623df62b223e9ff05d1ec254f17c00589f36ed710d56a1705e7425f864",
+  "test_sha256": "10f516959020357b565abaaa4fd25baae97fc2f536d0805695bb7cc15c1660f0",
+  "rows": 299984,
+  "columns": [
+    "id",
+    "is_fraud"
+  ],
+  "fold_aggregation": "expit(mean(logit(clip(fold_probability)))) across all folds and seeds",
+  "ensemble_weights": {
+    "lgb_l2": 0.16666666666666666,
+    "lgb_l3": 0.16666666666666666,
+    "lgb_et": 0.16666666666666666,
+    "xgb_d2": 0.16666666666666666,
+    "xgb_lg": 0.16666666666666666,
+    "cat_shallow": 0.16666666666666666
+  },
+  "minimum_probability": 1.9302539324338466e-06,
+  "maximum_probability": 0.9993716578903112,
+  "mean_probability": 0.016596179333082113,
+  "test_used_for_fitting": false,
+  "original_dataset_used_for_fitting": false
+}

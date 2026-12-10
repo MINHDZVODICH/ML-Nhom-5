@@ -1,0 +1,89 @@
+\section{Thực nghiệm và Đánh giá Kết quả}
+\label{sec:experiments}
+
+\subsection{Thiết lập Thực nghiệm và Thước đo Đánh giá}
+Toàn bộ thực nghiệm được đánh giá bằng mô-đun cố định \texttt{src/evaluate.py} trên tập dữ liệu kiểm định 5-fold với các chỉ số:
+\begin{itemize}
+    \item \textbf{ROC-AUC} (chỉ số chính của cuộc thi Kaggle S6E11).
+    \item \textbf{Fold Std}: Độ lệch chuẩn ROC-AUC giữa 5 fold (đo độ ổn định).
+    \item \textbf{LogLoss}, \textbf{PR-AUC}, và \textbf{Recall@0.5\%} (tỷ lệ phát hiện gian lận trong top 0.5\% giao dịch có xác suất cao nhất).
+\end{itemize}
+
+\subsection{Kết quả Các Mô hình Thành phần}
+Bảng~\ref{tab:model_results} tổng hợp kết quả ROC-AUC trên tập kiểm định 5-fold của các mô hình từ phiên bản khởi tạo (\texttt{v0}) đến phiên bản tối ưu mới nhất.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.25}
+\caption{\uppercase{So sánh Hiệu năng ROC-AUC (5-Fold OOF) của Các Mô hình}}
+\label{tab:model_results}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Phụ trách} & \textbf{v0 (Base)} & \textbf{Tốt nhất} & \textbf{Phiên bản} \\
+\midrule
+EBM (\texttt{ebm})            & Minh  & 0.949787 & 0.950115 & v3 \\
+Spline LR (\texttt{spline\_lr}) & Minh  & 0.950070 & 0.950329 & v4 \\
+LightGBM ET (\texttt{lgb\_et})  & Tường & 0.950655 & 0.950655 & v0 / v2 \\
+XGBoost d2 (\texttt{xgb\_d2})   & Tường & 0.950641 & 0.950641 & v0 / v2 \\
+CatBoost (\texttt{cat\_shallow})& Tường & 0.950598 & 0.950603 & v1 \\
+Wide \& Deep (\texttt{nn\_v2})  & Tùng  & [TODO]   & [TODO]   & [TODO] \\
+\midrule
+\textbf{Meta-Stacking}          & \textbf{Tùng} & -- & \textbf{[TODO]} & \textbf{Final} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Phân tích Quá trình Tối ưu hóa}
+% [TODO - Nhóm]: Mỗi thành viên bổ sung phân tích ngắn về kết quả các vòng tối ưu (v0 -> v1 -> v2...) và nguyên nhân tăng/giảm điểm.
+\begin{itemize}
+    \item \textbf{Nhóm Additive/Linear (Minh):} Việc kết hợp đa độ phức tạp trong không gian logit giúp EBM tăng $+0.000328$ ROC-AUC, trong khi bổ sung nhánh spline bậc 2 và tương tác cờ rủi ro giúp Spline LR đạt $0.950329$.
+    \item \textbf{Nhóm Shallow GBDT (Tường):} Chi tiết tiến trình tối ưu hóa của 3 mô hình GBDT nông được trình bày tại Bảng~\ref{tab:tuong_gbdt_opt} và Hình~\ref{fig:tuong_gbdt}.
+    \item \textbf{Nhóm Deep Learning \& Stacking (Tùng):} [TODO -- Bổ sung phân tích kết quả \texttt{nn\_v2} và mức cải thiện khi ghép Stacking.]
+\end{itemize}
+
+\subsection{Phân tích Chi tiết Nhóm Mô hình GBDT Nông (Tường)}
+\label{sec:exp_tuong}
+
+Bảng~\ref{tab:tuong_gbdt_opt} ghi nhận toàn bộ kết quả định lượng qua các vòng tối ưu của 3 mô hình \texttt{lgb\_et}, \texttt{xgb\_d2} và \texttt{cat\_shallow} trên cùng chuẩn đánh giá 5-Fold (\texttt{seed=42}).
+
+\begin{table*}[!t]
+\renewcommand{\arraystretch}{1.25}
+\caption{\uppercase{Kết quả Tối ưu hóa Chi tiết Các Mô hình GBDT Nông (Tường) trên 5-Fold OOF}}
+\label{tab:tuong_gbdt_opt}
+\centering
+\begin{tabular}{@{}lllccccc@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Phiên bản} & \textbf{Thay đổi chính} & \textbf{ROC-AUC} & \textbf{Fold Std} & \textbf{LogLoss} & \textbf{PR-AUC} & \textbf{Rec@0.5\%} \\
+\midrule
+\multirow{3}{*}{\texttt{lgb\_et}}
+  & v0 (Base) & 106 đặc trưng, \texttt{num\_leaves=3}, $\alpha=2, \lambda=10$, \texttt{lr=0.04} & \textbf{0.950655} & 0.003380 & 0.044316 & 0.52971 & 44.65\% \\
+  & v1        & Bỏ 5 cột zero-var + dual-complexity (\texttt{num\_leaves=3, 5}) & 0.950515 & -- & -- & -- & -- \\
+  & v2        & Bỏ 5 cột zero-var, giữ \texttt{num\_leaves=3}, $\alpha=3, \lambda=15$, \texttt{lr=0.035} & 0.950582 & 0.003405 & 0.044318 & \textbf{0.52983} & \textbf{44.80\%} \\
+\midrule
+\multirow{3}{*}{\texttt{xgb\_d2}}
+  & v0 (Base) & 106 đặc trưng, \texttt{max\_depth=2}, $\alpha=2, \lambda=10$, \texttt{lr=0.04} & \textbf{0.950641} & 0.003310 & 0.044294 & 0.53038 & 44.77\% \\
+  & v1        & Bỏ 5 cột zero-var + dual-complexity (\texttt{max\_depth=2, 3}) & 0.950138 & -- & -- & -- & -- \\
+  & v2        & Bỏ 5 cột zero-var, giữ \texttt{max\_depth=2}, $\alpha=3, \lambda=15$, \texttt{lr=0.035} & 0.950583 & 0.003392 & 0.044297 & \textbf{0.53048} & \textbf{44.86\%} \\
+\midrule
+\multirow{2}{*}{\texttt{cat\_shallow}}
+  & v0 (Base) & 106 đặc trưng, \texttt{Lossguide}, \texttt{max\_leaves=3}, \texttt{l2=10}, \texttt{lr=0.05} & 0.950598 & 0.003380 & 0.044303 & 0.53038 & 44.75\% \\
+  & v1        & Bỏ 5 cột zero-var, tăng \texttt{l2\_leaf\_reg=15}, \texttt{lr=0.04} & \textbf{0.950603} & 0.003418 & \textbf{0.044299} & 0.53036 & 44.69\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/tuong_gbdt_analysis.png}
+\caption{Phân tích thực nghiệm 3 mô hình GBDT nông (Tường): (a) diễn biến 5-Fold OOF ROC-AUC qua các vòng tối ưu \texttt{v0}--\texttt{v2}; (b) độ ổn định ROC-AUC trên từng fold kiểm định (\texttt{seed=42}).}
+\label{fig:tuong_gbdt}
+\end{figure*}
+
+Từ Bảng~\ref{tab:tuong_gbdt_opt} và Hình~\ref{fig:tuong_gbdt}, có thể rút ra 3 nhận xét quan trọng:
+\begin{enumerate}
+    \item \textbf{Tác động tiêu cực của cây sâu hơn (Bias--Variance Trade-off):} Ở vòng \texttt{v1}, khi thử nghiệm kết hợp thêm nhánh phức tạp hơn (\texttt{num\_leaves=5} đối với LightGBM và \texttt{max\_depth=3} đối với XGBoost), ROC-AUC đều giảm rõ rệt (LightGBM giảm $-0.000141$, XGBoost giảm $-0.000503$). Điều này chứng minh phân phối dữ liệu S6E11 mang tính cộng tính và tương tác bậc thấp chiếm ưu thế; việc tăng độ sâu cây dẫn đến học nhiễu thay vì tín hiệu gian lận thực sự.
+    \item \textbf{Sự đánh đổi giữa xếp hạng toàn cục (ROC-AUC) và vùng đuôi rủi ro cao (PR-AUC, Recall@0.5\%):} Ở vòng \texttt{v2}, khi giữ lại cấu trúc cây nông (\texttt{num\_leaves=3}, \texttt{max\_depth=2}), loại bỏ 5 cột phương sai gần 0 và siết chặt điều chuẩn ($\alpha=3.0, \lambda=15.0$, \texttt{colsample\_bytree=0.65}), cả \texttt{lgb\_et} và \texttt{xgb\_d2} đều phục hồi mạnh ROC-AUC so với \texttt{v1}, đồng thời cải thiện các thước đo nhạy với lớp gian lận hiếm: \texttt{PR-AUC} tăng lên $0.52983$ và $0.53048$, còn \texttt{Recall@0.5\%} tăng lần lượt $+0.15\%$ (đạt $44.80\%$) và $+0.09\%$ (đạt $44.86\%$).
+    \item \textbf{Hiệu quả trực tiếp trên CatBoost:} Đối với \texttt{cat\_shallow}, việc loại bỏ 5 cột nhiễu phương sai gần 0 kết hợp tăng điều chuẩn $L_2$ (\texttt{l2\_leaf\_reg=15}) và giảm tốc độ học (\texttt{lr=0.04}) giúp cải thiện đồng thời cả \texttt{ROC-AUC} ($0.950598 \rightarrow 0.950603$) và \texttt{LogLoss} ($0.044303 \rightarrow 0.044299$). Ngoài ra, Hình~\ref{fig:tuong_gbdt}(b) cho thấy cả 3 mô hình có độ ổn định cao giữa các fold (\texttt{Fold Std} $\approx 0.0033$--$0.0034$), tạo nền tảng vững chắc cho bước Meta-Stacking.
+\end{enumerate}

@@ -1,0 +1,18 @@
+\section{Dữ liệu và Kỹ thuật Đặc trưng}
+\label{sec:data}
+
+\subsection{Mô tả tập dữ liệu}
+% [TODO - Nhóm]: Bổ sung số lượng mẫu cụ thể của train.csv, test.csv và tỷ lệ nhãn dương (fraud rate).
+Tập dữ liệu cuộc thi Kaggle S6E11~\cite{kaggle_s6e11} bao gồm 24 đặc trưng đầu vào gốc thuộc cả hai dạng số (numerical) và phân loại (categorical), phản ánh thông tin giao dịch như giá trị giao dịch (\texttt{amount\_usd}), điểm rủi ro nhà bán hàng (\texttt{merchant\_risk\_score}), điểm tốc độ giao dịch (\texttt{velocity\_score}), số lần thử lại CVV (\texttt{cvv\_retry\_count}), khoảng cách từ nhà (\texttt{distance\_from\_home\_km}) và các cờ cảnh báo rủi ro.
+
+\subsection{Tạo đặc trưng (Feature Engineering v2)}
+% [TODO - Minh/Nhóm]: Mô tả chi tiết các nhóm đặc trưng trong src/features.py.
+Từ 24 đặc trưng gốc, quy trình tạo đặc trưng phiên bản v2 (\texttt{src/features.py}) mở rộng không gian biểu diễn lên 106 đặc trưng. Các phép biến đổi phụ thuộc nhãn như mã hóa mục tiêu (out-of-fold Target Encoding) và đếm tần suất logarit (\texttt{logcount}) đều được tính toán nghiêm ngặt bên trong từng fold huấn luyện nhằm loại bỏ hoàn toàn nguy cơ rò rỉ dữ liệu.
+
+\subsection{Chọn lọc đặc trưng (Feature Selection)}
+Áp dụng quy trình chọn lọc đặc trưng theo 3 nhóm phương pháp (Unsupervised, Filter và Wrapper) thông qua mô-đun \texttt{src/feature\_selection.py}, nhóm ghi nhận các phát hiện chính sau:
+\begin{itemize}
+    \item \textbf{Đặc trưng phương sai gần bằng 0 (Near-zero variance):} Phát hiện 5 cột không mang thông tin phân tách gồm \texttt{hours\_since\_last\_txn\_\_hundreds}, \texttt{distance\_from\_home\_km\_\_hundreds}, \texttt{velocity\_score\_\_hundreds}, \texttt{velocity\_score\_\_round99}, và \texttt{merchant\_risk\_score\_\_round99}.
+    \item \textbf{Đa cộng tuyến cao:} Phát hiện 5 cặp đặc trưng có hệ số tương quan $|r| \ge 0.98$.
+    \item \textbf{Xếp hạng theo Mutual Information (MI):} Các đặc trưng giàu thông tin nhất tập trung vào nhóm \texttt{cvv\_retry\_count} (MI $= 0.01405$), \texttt{velocity\_score\_\_exp10} (MI $= 0.01027$), \texttt{amount\_usd\_\_exp10} (MI $= 0.01017$) và nhóm \texttt{merchant\_risk\_score}.
+\end{itemize}
