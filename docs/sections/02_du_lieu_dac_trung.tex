@@ -2,17 +2,28 @@
 \label{sec:data}
 
 \subsection{Mô tả tập dữ liệu}
-% [TODO - Nhóm]: Bổ sung số lượng mẫu cụ thể của train.csv, test.csv và tỷ lệ nhãn dương (fraud rate).
-Tập dữ liệu cuộc thi Kaggle S6E11~\cite{kaggle_s6e11} bao gồm 24 đặc trưng đầu vào gốc thuộc cả hai dạng số (numerical) và phân loại (categorical), phản ánh thông tin giao dịch như giá trị giao dịch (\texttt{amount\_usd}), điểm rủi ro nhà bán hàng (\texttt{merchant\_risk\_score}), điểm tốc độ giao dịch (\texttt{velocity\_score}), số lần thử lại CVV (\texttt{cvv\_retry\_count}), khoảng cách từ nhà (\texttt{distance\_from\_home\_km}) và các cờ cảnh báo rủi ro.
+Tập dữ liệu cuộc thi Kaggle S6E11~\cite{kaggle_s6e11} gồm $699.960$ giao dịch huấn luyện (\texttt{train.csv}) và $299.984$ giao dịch kiểm tra (\texttt{test.csv}), không có giá trị khuyết (missing values). Nhãn mục tiêu \texttt{is\_fraud} mất cân bằng nghiêm trọng với chỉ $11.689$ giao dịch gian lận, chiếm tỷ lệ $1{,}67\%$ ($1{,}669953\%$). Mỗi mẫu gồm $24$ đặc trưng đầu vào gốc thuộc 4 nhóm:
+\begin{itemize}
+    \item \textbf{6 cờ nhị phân rủi ro (\texttt{BOOL\_COLS}):} \texttt{is\_foreign\_transaction}, \texttt{is\_new\_merchant}, \texttt{used\_vpn}, \texttt{ip\_country\_mismatch}, \texttt{billing\_shipping\_mismatch} và \texttt{is\_ai\_generated\_scam\_attempt}.
+    \item \textbf{5 biến phân loại (\texttt{CAT\_COLS}):} \texttt{merchant\_category}, \texttt{card\_type}, \texttt{auth\_method}, \texttt{channel} và \texttt{device\_type}.
+    \item \textbf{6 biến số thực (\texttt{FLOAT\_COLS}):} 4 biến 2 chữ số thập phân lệch phải (\texttt{amount\_usd}, \texttt{hours\_since\_last\_txn}, \texttt{distance\_from\_home\_km}, \texttt{account\_balance\_usd}) và 2 biến 1 chữ số thập phân (\texttt{velocity\_score}, \texttt{merchant\_risk\_score}).
+    \item \textbf{7 biến số nguyên (\texttt{INT\_COLS}):} \texttt{customer\_age}, \texttt{card\_age\_months}, \texttt{time\_of\_day\_hour}, \texttt{day\_of\_week}, \texttt{txn\_count\_last\_24h}, \texttt{cvv\_retry\_count} và \texttt{prior\_disputes}.
+\end{itemize}
 
 \subsection{Tạo đặc trưng (Feature Engineering v2)}
-% [TODO - Minh/Nhóm]: Mô tả chi tiết các nhóm đặc trưng trong src/features.py.
-Từ 24 đặc trưng gốc, quy trình tạo đặc trưng phiên bản v2 (\texttt{src/features.py}) mở rộng không gian biểu diễn lên 106 đặc trưng. Các phép biến đổi phụ thuộc nhãn như mã hóa mục tiêu (out-of-fold Target Encoding) và đếm tần suất logarit (\texttt{logcount}) đều được tính toán nghiêm ngặt bên trong từng fold huấn luyện nhằm loại bỏ hoàn toàn nguy cơ rò rỉ dữ liệu.
+Từ $24$ đặc trưng gốc, quy trình tạo đặc trưng phiên bản \texttt{v2} (\texttt{src/features.py}, cấu hình \texttt{V2\_CONFIG}) bổ sung $82$ đặc trưng mới bên trong từng fold huấn luyện, mở rộng không gian biểu diễn lên $106$ đặc trưng gồm 3 nhóm:
+\begin{itemize}
+    \item \textbf{36 đặc trưng Digit-Key Logit-TE:} Phân rã 6 biến số thực thành các khóa chữ số theo vị trí (7 khóa \texttt{int}, \texttt{cents}, \texttt{tenths}, \texttt{hundredths}, \texttt{ones}, \texttt{tens}, \texttt{lead} cho 4 biến 2 số lẻ $\rightarrow 28$ khóa; 4 khóa \texttt{int}, \texttt{tenths}, \texttt{ones}, \texttt{tens} cho 2 biến 1 số lẻ $\rightarrow 8$ khóa) và mã hóa mục tiêu trong không gian log-odds.
+    \item \textbf{16 đặc trưng biến nguyên:} Gồm 7 cột logit-TE (\texttt{te\_*}), 7 cột tần suất logarit (\texttt{logcount\_*} $= \ln(1 + \text{count})$) và 2 đặc trưng chu kỳ modulo (\texttt{card\_age\_months\_\_mod12}, \texttt{customer\_age\_\_mod10}).
+    \item \textbf{30 đặc trưng mở rộng biến thực:} Gồm 6 cột logit-TE trên giá trị chính xác (\texttt{te\_*\_\_exact}) và 24 đặc trưng bậc độ lớn/chữ số/làm tròn (\texttt{\_\_hundreds}, \texttt{\_\_exp10}, \texttt{\_\_round00}, \texttt{\_\_round99} cho 6 biến thực).
+\end{itemize}
+Toàn bộ các phép biến đổi phụ thuộc nhãn đều áp dụng cơ chế cross-fitting lồng nhau 5-fold bên trong từng fold huấn luyện ngoài (\texttt{INNER\_TE\_SPLITS=5}, \texttt{seed=123}) với làm mịn Bayes thích ứng theo độ phân tán khóa (\texttt{smooth\_low=20} khi số khóa $< 256$, \texttt{smooth\_high=50} khi $\ge 256$) rồi chuyển sang không gian logit, đảm bảo loại bỏ hoàn toàn rò rỉ dữ liệu (data leakage).
 
 \subsection{Chọn lọc đặc trưng (Feature Selection)}
 Áp dụng quy trình chọn lọc đặc trưng theo 3 nhóm phương pháp (Unsupervised, Filter và Wrapper) thông qua mô-đun \texttt{src/feature\_selection.py}, nhóm ghi nhận các phát hiện chính sau:
 \begin{itemize}
     \item \textbf{Đặc trưng phương sai gần bằng 0 (Near-zero variance):} Phát hiện 5 cột không mang thông tin phân tách gồm \texttt{hours\_since\_last\_txn\_\_hundreds}, \texttt{distance\_from\_home\_km\_\_hundreds}, \texttt{velocity\_score\_\_hundreds}, \texttt{velocity\_score\_\_round99}, và \texttt{merchant\_risk\_score\_\_round99}.
-    \item \textbf{Đa cộng tuyến cao:} Phát hiện 5 cặp đặc trưng có hệ số tương quan $|r| \ge 0.98$.
+    \item \textbf{Đa cộng tuyến cao:} Phát hiện 5 cặp đặc trưng có hệ số tương quan $|r| \ge 0.98$, tập trung quanh \texttt{cvv\_retry\_count} ($|r| = 0.9990$ với \texttt{te\_cvv\_retry\_count}, $0.9978$ với \texttt{logcount\_cvv\_retry\_count}, $0.9943$ giữa \texttt{te\_} và \texttt{logcount\_}) và \texttt{prior\_disputes} ($|r| = 0.9933$ với \texttt{te\_prior\_disputes}, $0.9918$ với \texttt{logcount\_prior\_disputes}).
     \item \textbf{Xếp hạng theo Mutual Information (MI):} Các đặc trưng giàu thông tin nhất tập trung vào nhóm \texttt{cvv\_retry\_count} (MI $= 0.01405$), \texttt{velocity\_score\_\_exp10} (MI $= 0.01027$), \texttt{amount\_usd\_\_exp10} (MI $= 0.01017$) và nhóm \texttt{merchant\_risk\_score}.
+    \item \textbf{Chọn lọc Forward Wrapper trên Fold 1:} Dùng mô hình thăm dò LightGBM 3 lá, bộ 106 đặc trưng \texttt{v2} cải thiện $+0.001019$ ROC-AUC so với \texttt{v1} (60 đặc trưng, từ $0.948464$ lên $0.949483$), đồng thời loại bỏ nguồn mã hóa \texttt{orig\_te\_*} do làm giảm $-0.000131$ ROC-AUC.
 \end{itemize}

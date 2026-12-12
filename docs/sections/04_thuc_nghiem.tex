@@ -38,10 +38,56 @@ Wide \& Deep (\texttt{nn\_v2})  & Tùng  & 0.949190 & 0.949483 & v1 \\
 \subsection{Phân tích Quá trình Tối ưu hóa}
 % [TODO - Nhóm]: Mỗi thành viên bổ sung phân tích ngắn về kết quả các vòng tối ưu (v0 -> v1 -> v2...) và nguyên nhân tăng/giảm điểm.
 \begin{itemize}
-    \item \textbf{Nhóm Additive/Linear (Minh):} Việc kết hợp đa độ phức tạp trong không gian logit giúp EBM tăng $+0.000328$ ROC-AUC, trong khi bổ sung nhánh spline bậc 2 và tương tác cờ rủi ro giúp Spline LR đạt $0.950329$.
+    \item \textbf{Nhóm Additive/Linear (Minh):} Cả hai mô hình đều cải thiện đơn điệu qua từng vòng tối ưu (\texttt{ebm} tăng $+0.000328$ lên $0.950115$ ở \texttt{v3}; \texttt{spline\_lr} tăng $+0.000259$ lên $0.950329$ ở \texttt{v4}); chi tiết được trình bày tại Bảng~\ref{tab:minh_additive_opt} và Hình~\ref{fig:minh_additive}.
     \item \textbf{Nhóm Shallow GBDT (Tường):} Chi tiết tiến trình tối ưu hóa của 3 mô hình GBDT nông được trình bày tại Bảng~\ref{tab:tuong_gbdt_opt} và Hình~\ref{fig:tuong_gbdt}.
     \item \textbf{Nhóm Deep Learning \& Stacking (Tùng):} Chi tiết quá trình tối ưu \texttt{nn\_v2} ($0.949190 \rightarrow 0.949483$) được trình bày tại Mục~\ref{sec:exp_tung} và Bảng~\ref{tab:tung_nn_opt}. [TODO -- Bổ sung mức cải thiện và trọng số khi ghép Meta-Stacking đủ 6 mô hình.]
 \end{itemize}
+
+\subsection{Phân tích Chi tiết Nhóm Mô hình Cộng tính và Tuyến tính (Minh)}
+\label{sec:exp_minh}
+
+Bảng~\ref{tab:minh_additive_opt} tổng hợp kết quả định lượng xuyên suốt các vòng tối ưu của \texttt{ebm} (\texttt{v0}--\texttt{v3}) và \texttt{spline\_lr} (\texttt{v0}--\texttt{v4}) trên cùng bộ chia kiểm định 5-Fold (\texttt{seed=42}), tương ứng với nhật ký tại \texttt{optimize/ebm/} và \texttt{optimize/spline\_lr/}.
+
+\begin{table*}[!t]
+\renewcommand{\arraystretch}{1.25}
+\caption{\uppercase{Kết quả Tối ưu hóa Chi tiết Các Mô hình Cộng tính và Tuyến tính (Minh) trên 5-Fold OOF}}
+\label{tab:minh_additive_opt}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllccccc@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Phiên bản} & \textbf{Thay đổi chính} & \textbf{ROC-AUC} & \textbf{$\Delta$ vs v0} & \textbf{LogLoss} & \textbf{PR-AUC} & \textbf{Rec@0.5\%} \\
+\midrule
+\multirow{4}{*}{\texttt{ebm}}
+  & v0 (Base) & 106 đặc trưng, \texttt{inter=10}, \texttt{bins=256}, \texttt{min\_leaf=4}, \texttt{leaves=2}, \texttt{lr=0.04} & 0.949787 & -- & -- & 0.52764 & 44.26\% \\
+  & v1        & Bỏ 5 cột zero-var, \texttt{min\_leaf=50}, \texttt{max\_bins=512}, \texttt{max\_leaves=3} & 0.949919 & +0.000132 & -- & 0.52863 & \textbf{44.41\%} \\
+  & v2        & Tăng \texttt{inter=25}, \texttt{inter\_bins=64}, \texttt{lr=0.03}, \texttt{rounds=5000}, \texttt{leaves=2} & 0.950032 & +0.000245 & -- & 0.52996 & -- \\
+  & v3        & Dual-complexity multi-seed logit ensemble 60/40 (Rich + Compact GAM) & \textbf{0.950115} & \textbf{+0.000328} & \textbf{0.044393} & \textbf{0.53033} & -- \\
+\midrule
+\multirow{5}{*}{\texttt{spline\_lr}}
+  & v0 (Base) & 106 đặc trưng, B-spline bậc 3 (\texttt{knots=10}), $C=1.0$, \texttt{lbfgs} & 0.950070 & -- & -- & -- & -- \\
+  & v1        & Bỏ 5 cột zero-var + \texttt{log1p} cho 4 cột float 2 chữ số lệch phải & 0.950075 & +0.000005 & 0.044533 & -- & -- \\
+  & v2        & Siết điều chuẩn $L_2$: giảm $C$ từ $1.0 \rightarrow 0.05$, \texttt{max\_iter=1000} & 0.950174 & +0.000104 & 0.044502 & 0.52648 & 44.27\% \\
+  & v3        & Logit ensemble 50/50 (nhánh gọn + nhánh \texttt{knots=20}, $C=0.02$, OHE 30 khóa chữ số) & 0.950284 & +0.000214 & -- & 0.52780 & \textbf{44.49\%} \\
+  & v4        & Ghép 3 nhánh (35/35/30): thêm spline bậc 2 (\texttt{knots=15}, $C=0.03$) + tương tác cờ rủi ro & \textbf{0.950329} & \textbf{+0.000259} & \textbf{0.044405} & \textbf{0.52815} & -- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/minh_additive_analysis.png}
+\caption{Phân tích thực nghiệm 2 mô hình cộng tính và tuyến tính (Minh): (a) diễn biến 5-Fold OOF ROC-AUC đơn điệu qua các vòng tối ưu \texttt{v0}--\texttt{v3} (\texttt{ebm}) và \texttt{v0}--\texttt{v4} (\texttt{spline\_lr}); (b) mức đóng góp ROC-AUC của từng kỹ thuật tối ưu ($\Delta \text{ROC-AUC} \times 10^{-4}$).}
+\label{fig:minh_additive}
+\end{figure*}
+
+Từ Bảng~\ref{tab:minh_additive_opt} và Hình~\ref{fig:minh_additive}, có thể rút ra 3 nhận xét cốt lõi:
+\begin{enumerate}
+    \item \textbf{Hiệu quả kiểm soát phương sai bằng điều chuẩn và chọn lọc đặc trưng:} Với \texttt{ebm}, cấu hình mặc định \texttt{min\_samples\_leaf=4} quá nhạy với các bin hiếm trên tập huấn luyện lớn ($\approx 560.000$ mẫu/fold), trong khi \texttt{max\_bins=256} làm mất độ chi tiết ở các đặc trưng số thực; việc loại 5 cột phương sai gần 0, nâng \texttt{min\_samples\_leaf=50} và \texttt{max\_bins=512} ở \texttt{v1} mang lại bước nhảy lớn nhất cho EBM ($+0.000132$ ROC-AUC, PR-AUC tăng $0.52764 \rightarrow 0.52863$, Recall@0.5\% tăng $44.26\% \rightarrow 44.41\%$). Tương tự, với \texttt{spline\_lr}, mặc dù \texttt{v1} (loại 5 cột zero-var và \texttt{log1p} 4 cột lệch phải) mới cải thiện nhẹ $+0.000005$, việc siết mạnh điều chuẩn $L_2$ từ $C=1.0$ xuống $C=0.05$ ở \texttt{v2} (khảo sát trên $C \in \{0.02, 0.05, 0.10, 0.25, 1.0\}$) đã khắc phục đa cộng tuyến cao ($|r| \ge 0.99$) và ma trận One-Hot thưa, giúp cả 5 fold đồng loạt tăng AUC ($+0.000099$) đồng thời giảm LogLoss từ $0.044533$ xuống $0.044502$.
+    \item \textbf{Cân bằng Bias--Variance bằng tương tác bậc hai và biểu diễn cấp chữ số:} Ở \texttt{ebm v2}, tăng số cặp tương tác lên 25 (\texttt{max\_interaction\_bins=64}, \texttt{lr=0.03}, \texttt{max\_leaves=2}) giúp mô hình vượt ngưỡng $0.950$ ($0.950032$, $+0.000113$, PR-AUC đạt $0.52996$), trong khi khảo sát cho thấy nâng tiếp lên 35 cặp bắt đầu quá khớp trên Fold 1. Với \texttt{spline\_lr}, thay vì nhồi toàn bộ 30 khóa chữ số vào một mô hình đơn lẻ (gây tăng phương sai), vòng \texttt{v3} tách nhánh giàu biểu diễn (\texttt{n\_knots=20}, $C=0.02$, One-Hot 30 khóa chữ số) rồi gộp logit 50/50 với nhánh gọn, tạo bước tăng lớn nhất cho Spline LR ($+0.000109$ ROC-AUC, PR-AUC tăng $0.52648 \rightarrow 0.52780$, Recall@0.5\% đạt $44.49\%$).
+    \item \textbf{Sức mạnh của Ensemble đa nhánh trong không gian logit và giá trị bổ trợ Stacking:} Ở \texttt{ebm v3}, gộp 60/40 giữa nhánh rich GAM và compact GAM đa hạt giống (\texttt{seed=42} và \texttt{2024}) giải quyết hiện tượng sụt nhẹ trên Fold 5 ($0.945278 \rightarrow 0.945127$ ở \texttt{v2}), đưa OOF ROC-AUC lên $0.950115$ ($+0.000328$ so với \texttt{v0}), LogLoss giảm còn $0.044393$ và PR-AUC đạt $0.53033$ (tiệm cận nhóm GBDT nông). Ở \texttt{spline\_lr v4}, bổ sung nhánh thứ 3 (spline bậc 2 kết hợp 15 cặp tương tác cờ nhị phân và 6 tổ hợp tên miền, trọng số 35/35/30) tiếp tục nâng ROC-AUC lên $0.950329$ ($+0.000259$ so với \texttt{v0}), PR-AUC đạt $0.52815$ và LogLoss giảm xuống $0.044405$, cung cấp nguồn dự đoán có độ đa dạng cấu trúc cao cho tầng Meta-Stacking.
+\end{enumerate}
 
 \subsection{Phân tích Chi tiết Nhóm Mô hình GBDT Nông (Tường)}
 \label{sec:exp_tuong}

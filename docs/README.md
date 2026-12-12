@@ -26,6 +26,6 @@ docs/
 ## Các mục cần nhóm bổ sung (`[TODO]`)
 
 - **`main.tex`**: Cập nhật họ tên đầy đủ, khoa/trường, email của 3 thành viên và tên giảng viên hướng dẫn.
-- **Minh**: Bổ sung chi tiết `ebm` (`v0→v3`) và `spline_lr` (`v0→v4`) trong `sections/03_phuong_phap.tex` và `sections/04_thuc_nghiem.tex`.
+- **Minh**: *(Đã hoàn thành chi tiết phần dữ liệu/đặc trưng `v2`, mô hình `ebm` (`v0→v3`), `spline_lr` (`v0→v4`) và biểu đồ `docs/figures/minh_additive_analysis.png`)*.
 - **Tường**: *(Đã hoàn thành chi tiết phần GBDT nông và biểu đồ `docs/figures/tuong_gbdt_analysis.png`)*.
 - **Tùng**: Cập nhật kiến trúc `nn_v2`, kết quả `nn_v2` và kết quả `Meta-Stacking` cuối cùng vào Bảng 1 (`sections/04_thuc_nghiem.tex`) và `sections/05_ket_luan.tex`.
