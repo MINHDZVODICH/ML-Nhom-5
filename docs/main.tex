@@ -113,16 +113,16 @@
 \title{Phát hiện Gian lận Giao dịch Thẻ tín dụng bằng Phương pháp Kết hợp Đa mô hình trên Dữ liệu Bảng}
 
 % =====================================================================
-% THÔNG TIN TÁC GIẢ (Cập nhật họ tên đầy đủ, khoa/trường và email)
+% THÔNG TIN TÁC GIẢ
 % =====================================================================
 \author{
   \IEEEauthorblockN{
-    [Họ và tên Minh]\IEEEauthorrefmark{1},
-    [Họ và tên Tường]\IEEEauthorrefmark{1},
-    [Họ và tên Tùng]\IEEEauthorrefmark{1}
+    Đoàn Anh Minh\IEEEauthorrefmark{1},
+    Nguyễn Xuân Tường\IEEEauthorrefmark{1},
+    Hoàng Lâm Tùng\IEEEauthorrefmark{1}
   }
-  \IEEEauthorblockA{\IEEEauthorrefmark{1}[Tên Khoa / Trường Đại học — Nhóm 5, Môn Học máy (Machine Learning)]}
-  \IEEEauthorblockA{Email: \{minh, tuong, tung\}@domain.edu.vn}
+  \IEEEauthorblockA{\IEEEauthorrefmark{1}Nhóm 5 — Môn Học máy (Machine Learning)}
+  \IEEEauthorblockA{Mã sinh viên: 24021565, 24021669, 24021661}
 }
 
 \maketitle
@@ -131,7 +131,7 @@
 % TÓM TẮT & TỪ KHÓA (Không dùng ký tự đặc biệt hoặc công thức toán)
 % =====================================================================
 \begin{abstract}
-Phát hiện gian lận giao dịch thẻ tín dụng là một bài toán phân loại nhị phân quan trọng trong lĩnh vực tài chính với đặc trưng mất cân bằng lớp nghiêm trọng và sự đa dạng trong hành vi gian lận. Trong báo cáo này, chúng tôi trình bày một quy trình học máy chuẩn hóa gồm 5 giai đoạn cho tập dữ liệu cuộc thi Kaggle Playground Series S6E11. Hệ thống kết hợp kỹ thuật tạo và chọn lọc đặc trưng chống rò rỉ dữ liệu với 6 mô hình nền thuộc 3 họ kiến trúc bổ trợ nhau: mô hình cộng tính và tuyến tính (Explainable Boosting Machine, Spline Logistic Regression), mô hình cây tăng cường độ dốc nông (LightGBM Extra Trees, XGBoost Depth-2, CatBoost Lossguide), và mô hình học sâu (Wide and Deep Neural Network). Các dự đoán ngoài mẫu (out-of-fold) được tổng hợp trong không gian logit thông qua kỹ thuật Meta-Stacking trên cùng một bộ chia Stratified 5-Fold. Kết quả thực nghiệm cho thấy từng mô hình đơn lẻ đạt chỉ số ROC-AUC trên 0.950 và phương pháp kết hợp đa mô hình giúp cải thiện độ ổn định cũng như khả năng tổng quát hóa.
+Phát hiện gian lận giao dịch thẻ tín dụng là một bài toán phân loại nhị phân quan trọng trong lĩnh vực tài chính với đặc trưng mất cân bằng lớp nghiêm trọng và sự đa dạng trong hành vi gian lận. Trong báo cáo này, chúng tôi trình bày một quy trình học máy chuẩn hóa gồm 5 giai đoạn cho tập dữ liệu cuộc thi Kaggle Playground Series S6E11. Hệ thống kết hợp kỹ thuật tạo và chọn lọc đặc trưng chống rò rỉ dữ liệu với 6 mô hình nền thuộc 3 họ kiến trúc bổ trợ nhau: mô hình cộng tính và tuyến tính (Explainable Boosting Machine, Spline Logistic Regression), mô hình cây tăng cường độ dốc nông (LightGBM Extra Trees, XGBoost Depth-2, CatBoost Lossguide), và mô hình học sâu (Wide and Deep Neural Network). Các dự đoán ngoài mẫu (out-of-fold) được tổng hợp trong không gian logit thông qua kỹ thuật Meta-Stacking trên cùng một bộ chia Stratified 5-Fold. Kết quả thực nghiệm cho thấy các mô hình đơn lẻ đạt chỉ số ROC-AUC lên tới 0.950613 và Meta-Stacking đạt 0.950930 trên Nested-CV (0.950989 trên toàn bộ OOF), đồng thời cải thiện đồng bộ LogLoss, Brier Score và PR-AUC.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -153,7 +153,7 @@ Phát hiện gian lận giao dịch thẻ tín dụng là một bài toán phân
 % LỜI CẢM ƠN
 % =====================================================================
 \section*{Lời cảm ơn}
-Nhóm tác giả xin gửi lời cảm ơn chân thành đến [Tên giảng viên hướng dẫn] đã tận tình hướng dẫn và cung cấp các kiến thức nền tảng về học máy, chọn lọc đặc trưng và tối ưu hóa mô hình trong suốt quá trình thực hiện bài tập lớn này.
+Nhóm tác giả xin gửi lời cảm ơn chân thành đến TS. Lê Đức Trọng đã tận tình hướng dẫn và cung cấp các kiến thức nền tảng về học máy, chọn lọc đặc trưng và tối ưu hóa mô hình trong suốt quá trình thực hiện bài tập lớn này.
 
 \balance
 

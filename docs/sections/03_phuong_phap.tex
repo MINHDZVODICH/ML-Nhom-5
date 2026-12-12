@@ -57,5 +57,5 @@ Các dự đoán ngoài mẫu (OOF) của 6 mô hình nền được chuyển v�
     \item \textbf{Hồi quy Logistic điều chuẩn $L_2$ (\texttt{logistic\_l2}):} Tự động chọn tham số $C \in \{0.01, 0.05, 0.1, 0.5, 1.0, 5.0\}$ theo \texttt{ROC-AUC} trên tập tách nội bộ $80/20$.
     \item \textbf{Hill Climbing Ensemble Selection (\texttt{hill\_climb}):} Lựa chọn tham lam từng bước tối ưu trực tiếp \texttt{ROC-AUC} trên tối đa $150{,}000$ mẫu phân tầng (tối đa 40 bước, dừng sớm khi bão hòa).
 \end{enumerate}
-% [TODO - Tùng]: Bổ sung trọng số thực tế của từng mô hình thành phần sau khi gom đủ 6 tệp .npy và chạy python -m src.stacking.
+Trên toàn bộ 6 mô hình nền, bộ học \texttt{slsqp} đạt \texttt{ROC-AUC} ứng viên cao nhất ($0.950989$, nhỉnh hơn \texttt{hill\_climb} $0.950941$ và \texttt{logistic\_l2} $0.950933$) với trọng số lồi tối ưu (hệ số chặn $b = 0$) phân bổ như sau: \texttt{ebm} $= 0.3105$, \texttt{cat\_shallow} $= 0.2447$, \texttt{xgb\_d2} $= 0.2443$, \texttt{spline\_lr} $= 0.1894$, \texttt{nn\_v2} $= 0.0111$ và \texttt{lgb\_et} $= 0.0000$.
 Bộ học có \texttt{ROC-AUC} Nested-CV cao nhất được huấn luyện lại trên toàn bộ OOF để xuất dự đoán \texttt{submission.csv} cùng các biểu đồ tương quan Spearman, đường cong hiệu chỉnh (Calibration), \texttt{PR-AUC} và điểm vận hành tại $\text{FPR} \le 0.5\%$.

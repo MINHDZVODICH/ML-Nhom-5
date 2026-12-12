@@ -14,7 +14,7 @@ Bảng~\ref{tab:model_results} tổng hợp kết quả ROC-AUC trên tập ki�
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.25}
-\caption{\uppercase{So sánh Hiệu năng ROC-AUC (5-Fold OOF) của Các Mô hình}}
+\caption{\MakeUppercase{So sánh Hiệu năng ROC-AUC (5-Fold OOF) của Các Mô hình}}
 \label{tab:model_results}
 \centering
 \resizebox{\linewidth}{!}{%
@@ -29,18 +29,17 @@ XGBoost d2 (\texttt{xgb\_d2})   & Tường & 0.950641 & 0.950641 & v0 / v2 \\
 CatBoost (\texttt{cat\_shallow})& Tường & 0.950598 & 0.950603 & v1 \\
 Wide \& Deep (\texttt{nn\_v2})  & Tùng  & 0.949190 & 0.949483 & v1 \\
 \midrule
-\textbf{Meta-Stacking}          & \textbf{Tùng} & -- & \textbf{[TODO]} & \textbf{Final} \\
+\textbf{Meta-Stacking}          & \textbf{Tùng} & -- & \textbf{0.950930} & \textbf{Final} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 \subsection{Phân tích Quá trình Tối ưu hóa}
-% [TODO - Nhóm]: Mỗi thành viên bổ sung phân tích ngắn về kết quả các vòng tối ưu (v0 -> v1 -> v2...) và nguyên nhân tăng/giảm điểm.
 \begin{itemize}
     \item \textbf{Nhóm Additive/Linear (Minh):} Cả hai mô hình đều cải thiện đơn điệu qua từng vòng tối ưu (\texttt{ebm} tăng $+0.000328$ lên $0.950115$ ở \texttt{v3}; \texttt{spline\_lr} tăng $+0.000259$ lên $0.950329$ ở \texttt{v4}); chi tiết được trình bày tại Bảng~\ref{tab:minh_additive_opt} và Hình~\ref{fig:minh_additive}.
     \item \textbf{Nhóm Shallow GBDT (Tường):} Chi tiết tiến trình tối ưu hóa của 3 mô hình GBDT nông được trình bày tại Bảng~\ref{tab:tuong_gbdt_opt} và Hình~\ref{fig:tuong_gbdt}.
-    \item \textbf{Nhóm Deep Learning \& Stacking (Tùng):} Chi tiết quá trình tối ưu \texttt{nn\_v2} ($0.949190 \rightarrow 0.949483$) được trình bày tại Mục~\ref{sec:exp_tung} và Bảng~\ref{tab:tung_nn_opt}. [TODO -- Bổ sung mức cải thiện và trọng số khi ghép Meta-Stacking đủ 6 mô hình.]
+    \item \textbf{Nhóm Deep Learning \& Stacking (Tùng):} Chi tiết quá trình tối ưu \texttt{nn\_v2} ($0.949190 \rightarrow 0.949483$) được trình bày tại Mục~\ref{sec:exp_tung} và Bảng~\ref{tab:tung_nn_opt}. Khi ghép đủ 6 mô hình qua Meta-Stacking không gian logit (\texttt{slsqp}), ROC-AUC đạt $0.950930$ trên Nested-CV ($0.950989$ trên toàn bộ OOF), cải thiện $+0.000317$ so với mô hình đơn lẻ mạnh nhất (\texttt{cat\_shallow}: $0.950613$) với trọng số cân bằng giữa nhóm cộng tính/tuyến tính ($50{,}00\%$) và GBDT nông ($48{,}90\%$); chi tiết được phân tích tại Mục~\ref{sec:exp_stacking}.
 \end{itemize}
 
 \subsection{Phân tích Chi tiết Nhóm Mô hình Cộng tính và Tuyến tính (Minh)}
@@ -50,7 +49,7 @@ Bảng~\ref{tab:minh_additive_opt} tổng hợp kết quả định lượng xuy
 
 \begin{table*}[!t]
 \renewcommand{\arraystretch}{1.25}
-\caption{\uppercase{Kết quả Tối ưu hóa Chi tiết Các Mô hình Cộng tính và Tuyến tính (Minh) trên 5-Fold OOF}}
+\caption{\MakeUppercase{Kết quả Tối ưu hóa Chi tiết Các Mô hình Cộng tính và Tuyến tính (Minh) trên 5-Fold OOF}}
 \label{tab:minh_additive_opt}
 \centering
 \resizebox{\linewidth}{!}{%
@@ -96,9 +95,10 @@ Bảng~\ref{tab:tuong_gbdt_opt} ghi nhận toàn bộ kết quả định lượ
 
 \begin{table*}[!t]
 \renewcommand{\arraystretch}{1.25}
-\caption{\uppercase{Kết quả Tối ưu hóa Chi tiết Các Mô hình GBDT Nông (Tường) trên 5-Fold OOF}}
+\caption{\MakeUppercase{Kết quả Tối ưu hóa Chi tiết Các Mô hình GBDT Nông (Tường) trên 5-Fold OOF}}
 \label{tab:tuong_gbdt_opt}
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lllccccc@{}}
 \toprule
 \textbf{Mô hình} & \textbf{Phiên bản} & \textbf{Thay đổi chính} & \textbf{ROC-AUC} & \textbf{Fold Std} & \textbf{LogLoss} & \textbf{PR-AUC} & \textbf{Rec@0.5\%} \\
@@ -117,7 +117,8 @@ Bảng~\ref{tab:tuong_gbdt_opt} ghi nhận toàn bộ kết quả định lượ
   & v0 (Base) & 106 đặc trưng, \texttt{Lossguide}, \texttt{max\_leaves=3}, \texttt{l2=10}, \texttt{lr=0.05} & 0.950598 & 0.003380 & 0.044303 & 0.53038 & 44.75\% \\
   & v1        & Bỏ 5 cột zero-var, tăng \texttt{l2\_leaf\_reg=15}, \texttt{lr=0.04} & \textbf{0.950603} & 0.003418 & \textbf{0.044299} & 0.53036 & 44.69\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
 \begin{figure*}[!t]
@@ -141,9 +142,10 @@ Bảng~\ref{tab:tung_nn_opt} tổng hợp kết quả định lượng của mô
 
 \begin{table*}[!t]
 \renewcommand{\arraystretch}{1.25}
-\caption{\uppercase{Kết quả Tối ưu hóa Mô hình Wide \& Deep (\texttt{nn\_v2}, Tùng) trên 5-Fold OOF}}
+\caption{\MakeUppercase{Kết quả Tối ưu hóa Mô hình Wide \& Deep (\texttt{nn\_v2}, Tùng) trên 5-Fold OOF}}
 \label{tab:tung_nn_opt}
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lllccccc@{}}
 \toprule
 \textbf{Mô hình} & \textbf{Phiên bản} & \textbf{Thay đổi chính} & \textbf{ROC-AUC} & \textbf{Fold Std} & \textbf{LogLoss} & \textbf{PR-AUC} & \textbf{Rec@0.5\%} \\
@@ -152,7 +154,8 @@ Bảng~\ref{tab:tung_nn_opt} tổng hợp kết quả định lượng của mô
   & v0 (Base) & Bỏ 5 cột zero-var, tỷ lệ/$\sin$-$\cos$, 2 ResBlocks, val-AUC ckpt, 3 seeds & 0.949190 & 0.003350 & 0.044756 & 0.52356 & 44.02\% \\
   & v1        & Lọc 4 cột đa cộng tuyến $|r|\ge 0.99$, thêm PLR, 5-seed dual-scale & \textbf{0.949483} & \textbf{0.003328} & \textbf{0.044704} & \textbf{0.52396} & \textbf{44.09\%} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
 Từ Bảng~\ref{tab:tung_nn_opt}, quá trình tối ưu \texttt{nn\_v2} cho thấy 3 điểm đáng chú ý:
@@ -160,4 +163,58 @@ Từ Bảng~\ref{tab:tung_nn_opt}, quá trình tối ưu \texttt{nn\_v2} cho th�
     \item \textbf{Cải thiện toàn diện ở cả 5 thước đo:} So với \texttt{v0}, phiên bản \texttt{v1} nâng \texttt{ROC-AUC} thêm $+0.000293$ ($0.949190 \rightarrow 0.949483$), giảm phương sai giữa các fold (\texttt{Fold Std} giảm từ $0.003350$ xuống $0.003328$), giảm \texttt{LogLoss} ($0.044756 \rightarrow 0.044704$), đồng thời tăng \texttt{PR-AUC} ($0.52356 \rightarrow 0.52396$) và \texttt{Recall@0.5\%} ($44.02\% \rightarrow 44.09\%$).
     \item \textbf{Tác dụng của lọc đa cộng tuyến và nhúng tuần hoàn PLR:} Việc loại 4 cột trùng lặp đa cộng tuyến mạnh ($|r| \ge 0.99$) khỏi nhánh số liên tục giúp nhánh tuyến tính Wide ổn định hơn dưới chuẩn hóa \texttt{StandardScaler}, trong khi tầng \emph{Periodic Embeddings (PLR)} giúp nhánh Deep nắm bắt mượt hơn các ngưỡng phi tuyến của biến số thực mà không phá vỡ cấu trúc log-odds của các cột \texttt{te\_*}.
     \item \textbf{Hiệu quả của Dual-Complexity 5-Seed Bagging:} Kết hợp 5 hạt giống với độ co giãn nhánh sâu $\gamma_{\text{res}} \in [0.25, 0.50]$ trong không gian logit giúp giảm phương sai huấn luyện ngẫu nhiên của mạng nơ-ron và đóng góp nguồn dự đoán phi cây có tương quan thấp cho bước \texttt{Meta-Stacking}.
+\end{enumerate}
+
+\subsection{Kết quả Tổng hợp Đa mô hình (Meta-Stacking)}
+\label{sec:exp_stacking}
+
+Khi tái huấn luyện đồng bộ cả 6 mô hình theo đúng mã nguồn cuối cùng và đánh giá trên cùng thước đo \texttt{src/evaluate.py} trước khi đưa vào \texttt{src/stacking.py} (trên GPU RTX 5060 / PyTorch 2.11+cu128, ghi nhận \texttt{cat\_shallow} đạt $0.950613$ và \texttt{nn\_v2} đạt $0.949314$, còn 4 mô hình CPU/CUDA còn lại khớp chính xác đến 8 chữ số thập phân), Bảng~\ref{tab:stacking_results} đối chiếu trực tiếp từng thành phần với tổ hợp \texttt{Meta-Stacking (Nested-CV)}.
+
+\begin{table*}[!t]
+\renewcommand{\arraystretch}{1.25}
+\caption{\MakeUppercase{So sánh Toàn diện 6 Mô hình Thành phần và Meta-Stacking (Nested-CV 5-Fold)}}
+\label{tab:stacking_results}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Họ kiến trúc} & \textbf{Trọng số SLSQP} & \textbf{ROC-AUC} & \textbf{Fold Std} & \textbf{LogLoss} & \textbf{PR-AUC} & \textbf{Rec@0.5\%} \\
+\midrule
+\texttt{ebm} (\texttt{v3})          & Cộng tính (GAM)      & 0.3105 & 0.950115 & \textbf{0.003206} & 0.044393 & 0.53033 & 44.42\% \\
+\texttt{spline\_lr} (\texttt{v4})   & Tuyến tính / Spline  & 0.1894 & 0.950329 & 0.003310 & 0.044405 & 0.52815 & 44.49\% \\
+\texttt{lgb\_et} (\texttt{v2})      & GBDT nông            & 0.0000 & 0.950582 & 0.003405 & 0.044318 & 0.52983 & 44.80\% \\
+\texttt{xgb\_d2} (\texttt{v2})      & GBDT nông            & 0.2443 & 0.950583 & 0.003392 & 0.044297 & 0.53048 & \textbf{44.86\%} \\
+\texttt{cat\_shallow} (\texttt{v1}) & GBDT nông            & 0.2447 & 0.950613 & 0.003450 & 0.044305 & 0.53028 & 44.62\% \\
+\texttt{nn\_v2} (\texttt{v1})       & Học sâu (Wide\&Deep) & 0.0111 & 0.949314 & 0.003434 & 0.044694 & 0.52437 & 44.00\% \\
+\midrule
+\textbf{Meta-Stacking (Nested-CV)}  & \textbf{SLSQP Logit} & \textbf{1.0000} & \textbf{0.950930} & 0.003325 & \textbf{0.044124} & \textbf{0.53279} & 44.81\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\begin{subfigure}[b]{0.42\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/stacking_correlation.png}
+    \caption{Ma trận tương quan hạng Spearman giữa OOF 6 mô hình}
+    \label{fig:stacking_corr}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.56\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/stacking_calibration_pr.png}
+    \caption{Độ hiệu chỉnh xác suất (Brier $0.01071$) và đường cong PR}
+    \label{fig:stacking_cal}
+\end{subfigure}
+\caption{Phân tích đa dạng mô hình và chất lượng xác suất của tổ hợp Meta-Stacking (Nested-CV 5-Fold).}
+\label{fig:stacking_analysis}
+\end{figure*}
+
+Từ Bảng~\ref{tab:stacking_results} và Hình~\ref{fig:stacking_analysis}, có thể rút ra 3 kết luận thực nghiệm quan trọng:
+\begin{enumerate}
+    \item \textbf{Giá trị của đa dạng kiến trúc trong tối ưu trọng số:} Ba mô hình GBDT nông có tương quan hạng Spearman rất cao với nhau ($\rho = 0.994$--$0.996$), trong khi \texttt{ebm} và \texttt{nn\_v2} có độ tương quan thấp hơn rõ rệt với nhóm GBDT ($\rho = 0.969$--$0.979$, Hình~\ref{fig:stacking_corr}). Do đó, bộ học \texttt{slsqp} chỉ giữ lại hai đại diện GBDT mạnh nhất (\texttt{cat\_shallow} $24{,}47\%$, \texttt{xgb\_d2} $24{,}43\%$, loại \texttt{lgb\_et} về $0{,}00\%$), đồng thời dồn $50{,}00\%$ trọng số cho nhóm cộng tính/tuyến tính (\texttt{ebm} $31{,}05\%$, \texttt{spline\_lr} $18{,}94\%$) và $1{,}11\%$ cho \texttt{nn\_v2}.
+    \item \textbf{Khả năng tổng quát hóa qua Nested-CV:} Trong kiểm định chéo lồng nhau 5 fold, \texttt{slsqp} được chọn ở Fold 1 và 4 còn \texttt{logistic\_l2} ở Fold 2, 3 và 5, cho \texttt{ROC-AUC} ngoài mẫu chặt chẽ đạt $0.950930$ (\texttt{Fold Std} $= 0.003325$, thấp hơn cả 3 mô hình GBDT) và vượt $+0.000317$ so với mô hình đơn lẻ tốt nhất ($+0.000376$ nếu xét toàn bộ OOF \texttt{slsqp} $= 0.950989$).
+    \item \textbf{Cải thiện đồng thời hiệu chỉnh xác suất và PR-AUC:} Meta-Stacking giảm \texttt{LogLoss} xuống $0.044124$ (tốt nhất trong mọi mô hình), giảm Brier Score xuống $0.010710$ với đường hiệu chỉnh bám sát đường chéo lý tưởng (Hình~\ref{fig:stacking_cal}), nâng \texttt{PR-AUC} lên $0.53279$ ($+0.00231$ so với mô hình đơn cao nhất) và giữ \texttt{Recall@0.5\%} ở mức $44{,}81\%$ tại ngưỡng $0.29233$.
 \end{enumerate}
