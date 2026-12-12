@@ -27,7 +27,7 @@ Spline LR (\texttt{spline\_lr}) & Minh  & 0.950070 & 0.950329 & v4 \\
 LightGBM ET (\texttt{lgb\_et})  & Tường & 0.950655 & 0.950655 & v0 / v2 \\
 XGBoost d2 (\texttt{xgb\_d2})   & Tường & 0.950641 & 0.950641 & v0 / v2 \\
 CatBoost (\texttt{cat\_shallow})& Tường & 0.950598 & 0.950603 & v1 \\
-Wide \& Deep (\texttt{nn\_v2})  & Tùng  & [TODO]   & [TODO]   & [TODO] \\
+Wide \& Deep (\texttt{nn\_v2})  & Tùng  & 0.949190 & 0.949483 & v1 \\
 \midrule
 \textbf{Meta-Stacking}          & \textbf{Tùng} & -- & \textbf{[TODO]} & \textbf{Final} \\
 \bottomrule
@@ -40,7 +40,7 @@ Wide \& Deep (\texttt{nn\_v2})  & Tùng  & [TODO]   & [TODO]   & [TODO] \\
 \begin{itemize}
     \item \textbf{Nhóm Additive/Linear (Minh):} Việc kết hợp đa độ phức tạp trong không gian logit giúp EBM tăng $+0.000328$ ROC-AUC, trong khi bổ sung nhánh spline bậc 2 và tương tác cờ rủi ro giúp Spline LR đạt $0.950329$.
     \item \textbf{Nhóm Shallow GBDT (Tường):} Chi tiết tiến trình tối ưu hóa của 3 mô hình GBDT nông được trình bày tại Bảng~\ref{tab:tuong_gbdt_opt} và Hình~\ref{fig:tuong_gbdt}.
-    \item \textbf{Nhóm Deep Learning \& Stacking (Tùng):} [TODO -- Bổ sung phân tích kết quả \texttt{nn\_v2} và mức cải thiện khi ghép Stacking.]
+    \item \textbf{Nhóm Deep Learning \& Stacking (Tùng):} Chi tiết quá trình tối ưu \texttt{nn\_v2} ($0.949190 \rightarrow 0.949483$) được trình bày tại Mục~\ref{sec:exp_tung} và Bảng~\ref{tab:tung_nn_opt}. [TODO -- Bổ sung mức cải thiện và trọng số khi ghép Meta-Stacking đủ 6 mô hình.]
 \end{itemize}
 
 \subsection{Phân tích Chi tiết Nhóm Mô hình GBDT Nông (Tường)}
@@ -86,4 +86,32 @@ Từ Bảng~\ref{tab:tuong_gbdt_opt} và Hình~\ref{fig:tuong_gbdt}, có thể r
     \item \textbf{Tác động tiêu cực của cây sâu hơn (Bias--Variance Trade-off):} Ở vòng \texttt{v1}, khi thử nghiệm kết hợp thêm nhánh phức tạp hơn (\texttt{num\_leaves=5} đối với LightGBM và \texttt{max\_depth=3} đối với XGBoost), ROC-AUC đều giảm rõ rệt (LightGBM giảm $-0.000141$, XGBoost giảm $-0.000503$). Điều này chứng minh phân phối dữ liệu S6E11 mang tính cộng tính và tương tác bậc thấp chiếm ưu thế; việc tăng độ sâu cây dẫn đến học nhiễu thay vì tín hiệu gian lận thực sự.
     \item \textbf{Sự đánh đổi giữa xếp hạng toàn cục (ROC-AUC) và vùng đuôi rủi ro cao (PR-AUC, Recall@0.5\%):} Ở vòng \texttt{v2}, khi giữ lại cấu trúc cây nông (\texttt{num\_leaves=3}, \texttt{max\_depth=2}), loại bỏ 5 cột phương sai gần 0 và siết chặt điều chuẩn ($\alpha=3.0, \lambda=15.0$, \texttt{colsample\_bytree=0.65}), cả \texttt{lgb\_et} và \texttt{xgb\_d2} đều phục hồi mạnh ROC-AUC so với \texttt{v1}, đồng thời cải thiện các thước đo nhạy với lớp gian lận hiếm: \texttt{PR-AUC} tăng lên $0.52983$ và $0.53048$, còn \texttt{Recall@0.5\%} tăng lần lượt $+0.15\%$ (đạt $44.80\%$) và $+0.09\%$ (đạt $44.86\%$).
     \item \textbf{Hiệu quả trực tiếp trên CatBoost:} Đối với \texttt{cat\_shallow}, việc loại bỏ 5 cột nhiễu phương sai gần 0 kết hợp tăng điều chuẩn $L_2$ (\texttt{l2\_leaf\_reg=15}) và giảm tốc độ học (\texttt{lr=0.04}) giúp cải thiện đồng thời cả \texttt{ROC-AUC} ($0.950598 \rightarrow 0.950603$) và \texttt{LogLoss} ($0.044303 \rightarrow 0.044299$). Ngoài ra, Hình~\ref{fig:tuong_gbdt}(b) cho thấy cả 3 mô hình có độ ổn định cao giữa các fold (\texttt{Fold Std} $\approx 0.0033$--$0.0034$), tạo nền tảng vững chắc cho bước Meta-Stacking.
+\end{enumerate}
+
+\subsection{Phân tích Chi tiết Nhóm Mô hình Học sâu (Tùng)}
+\label{sec:exp_tung}
+
+Bảng~\ref{tab:tung_nn_opt} tổng hợp kết quả định lượng của mô hình \texttt{nn\_v2} trên cùng bộ đánh giá cố định 5-Fold (\texttt{seed=42}) qua hai phiên bản \texttt{v0} và \texttt{v1} chạy trên GPU CUDA.
+
+\begin{table*}[!t]
+\renewcommand{\arraystretch}{1.25}
+\caption{\uppercase{Kết quả Tối ưu hóa Mô hình Wide \& Deep (\texttt{nn\_v2}, Tùng) trên 5-Fold OOF}}
+\label{tab:tung_nn_opt}
+\centering
+\begin{tabular}{@{}lllccccc@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Phiên bản} & \textbf{Thay đổi chính} & \textbf{ROC-AUC} & \textbf{Fold Std} & \textbf{LogLoss} & \textbf{PR-AUC} & \textbf{Rec@0.5\%} \\
+\midrule
+\multirow{2}{*}{\texttt{nn\_v2}}
+  & v0 (Base) & Bỏ 5 cột zero-var, tỷ lệ/$\sin$-$\cos$, 2 ResBlocks, val-AUC ckpt, 3 seeds & 0.949190 & 0.003350 & 0.044756 & 0.52356 & 44.02\% \\
+  & v1        & Lọc 4 cột đa cộng tuyến $|r|\ge 0.99$, thêm PLR, 5-seed dual-scale & \textbf{0.949483} & \textbf{0.003328} & \textbf{0.044704} & \textbf{0.52396} & \textbf{44.09\%} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Từ Bảng~\ref{tab:tung_nn_opt}, quá trình tối ưu \texttt{nn\_v2} cho thấy 3 điểm đáng chú ý:
+\begin{enumerate}
+    \item \textbf{Cải thiện toàn diện ở cả 5 thước đo:} So với \texttt{v0}, phiên bản \texttt{v1} nâng \texttt{ROC-AUC} thêm $+0.000293$ ($0.949190 \rightarrow 0.949483$), giảm phương sai giữa các fold (\texttt{Fold Std} giảm từ $0.003350$ xuống $0.003328$), giảm \texttt{LogLoss} ($0.044756 \rightarrow 0.044704$), đồng thời tăng \texttt{PR-AUC} ($0.52356 \rightarrow 0.52396$) và \texttt{Recall@0.5\%} ($44.02\% \rightarrow 44.09\%$).
+    \item \textbf{Tác dụng của lọc đa cộng tuyến và nhúng tuần hoàn PLR:} Việc loại 4 cột trùng lặp đa cộng tuyến mạnh ($|r| \ge 0.99$) khỏi nhánh số liên tục giúp nhánh tuyến tính Wide ổn định hơn dưới chuẩn hóa \texttt{StandardScaler}, trong khi tầng \emph{Periodic Embeddings (PLR)} giúp nhánh Deep nắm bắt mượt hơn các ngưỡng phi tuyến của biến số thực mà không phá vỡ cấu trúc log-odds của các cột \texttt{te\_*}.
+    \item \textbf{Hiệu quả của Dual-Complexity 5-Seed Bagging:} Kết hợp 5 hạt giống với độ co giãn nhánh sâu $\gamma_{\text{res}} \in [0.25, 0.50]$ trong không gian logit giúp giảm phương sai huấn luyện ngẫu nhiên của mạng nơ-ron và đóng góp nguồn dự đoán phi cây có tương quan thấp cho bước \texttt{Meta-Stacking}.
 \end{enumerate}

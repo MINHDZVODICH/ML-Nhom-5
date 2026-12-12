@@ -32,11 +32,22 @@ trong đó $f_t$ là cây quyết định tại bước $t$ có $T$ lá với tr
 \end{itemize}
 
 \subsubsection{Nhóm Mô hình Học sâu (Tùng)}
-% [TODO - Tùng]: Điền chi tiết kiến trúc Wide & Deep (src/models/nn_v2.py), hàm mất mát, optimizer, learning rate schedule và các vòng tối ưu.
 \begin{itemize}
-    \item \textbf{Wide \& Deep Neural Network (\texttt{nn\_v2})~\cite{cheng2016wide}:} Kiến trúc kết hợp nhánh rộng (Wide) học các đặc trưng tuyến tính/rời rạc và nhánh sâu (Deep) học biểu diễn phi tuyến qua các tầng ẩn có chuẩn hóa và Dropout trên PyTorch.
+    \item \textbf{Wide \& Deep Neural Network (\texttt{nn\_v2})~\cite{cheng2016wide}:} Để bổ trợ tính đa dạng phi cây cho họ GBDT và GAM, nhóm triển khai kiến trúc lai Wide \& Deep trên PyTorch (\texttt{src/models/nn\_v2.py}). Trong mỗi fold, bộ mã hóa \texttt{TabularEncoder} loại bỏ 5 cột phương sai gần bằng 0 và 4 cột trùng lặp đa cộng tuyến cao ($|r| \ge 0.99$: \texttt{logcount\_cvv\_retry\_count}, \texttt{logcount\_prior\_disputes}, \texttt{cvv\_retry\_count}, \texttt{prior\_disputes}) khỏi nhánh số liên tục (trong khi vẫn giữ các cột số nguyên trong tầng nhúng và giữ các cột \texttt{te\_*} ở thang log-odds). Đồng thời, hệ thống bổ sung các đặc trưng tỷ lệ biến đổi $\log(1+x)$ (\texttt{amount\_to\_balance\_ratio}, \texttt{txn\_intensity}, \texttt{travel\_speed\_kmh}), tổng cờ rủi ro và mã hóa chu kỳ $\sin/\cos$ cho thời gian giao dịch, kèm nút spline phân vị 5 mốc (\texttt{[0.1, 0.25, 0.5, 0.75, 0.9]}) cho 6 biến thực \texttt{FLOAT\_COLS}.
+    \item \textbf{Kiến trúc, Tối ưu và Bagging đa độ phức tạp:} Đầu ra mô hình là tổng log-odds từ nhánh tuyến tính rộng (Linear + Embedding bậc 1 cho biến phân loại, số nguyên và 30 khóa chữ số \texttt{Digit Keys}) và nhánh sâu có hệ số co giãn $\gamma_{\text{res}}$:
+    \begin{equation}
+        \hat{z} = z_{\text{wide}} + \gamma_{\text{res}} \cdot z_{\text{deep}},
+        \label{eq:widedeep}
+    \end{equation}
+    trong đó nhánh sâu sử dụng nhúng tuần hoàn học được \emph{Periodic Embeddings (PLR)} (\texttt{n\_bins=16, d\_emb=8}) cho 6 biến thực, tầng nhúng phân loại (\texttt{dim=8}), \texttt{Dropout(0.10)} đầu vào, chiếu ẩn \texttt{width=192} qua 2 khối Pre-Norm \texttt{ResBlock} (\texttt{LayerNorm}, \texttt{SiLU}, \texttt{Dropout=0.20}). Mô hình tối ưu hàm mất mát \texttt{BCEWithLogitsLoss} bằng \texttt{AdamW} (\texttt{lr=0.0015}, \texttt{weight\_decay=5e-4}) kết hợp lịch \texttt{CosineAnnealingLR} (\texttt{epochs=22}), cắt chuẩn gradient (\texttt{max\_norm=2.0}), và lưu trạng thái tốt nhất theo \texttt{ROC-AUC} kiểm định (\texttt{patience=7}). Ở phiên bản \texttt{v1}, mỗi fold thực hiện \emph{bagging} 5 hạt giống (\texttt{seeds=\{42, 2024, 2026, 777, 1337\}}) với $\gamma_{\text{res}} \in [0.25, 0.50]$ rồi gộp theo~\eqref{eq:logit_avg}.
 \end{itemize}
 
 \subsection{Tổng hợp Đa mô hình (Meta-Stacking)}
-% [TODO - Tùng]: Mô tả chi tiết thuật toán meta-learner trong src/stacking.py và trọng số các mô hình thành phần.
-Các dự đoán ngoài mẫu (OOF) của 6 mô hình nền được đưa vào bộ học tầng hai (Meta-Learner)~\cite{wolpert1992stacked} để khai thác tính bổ trợ giữa các họ mô hình khác nhau, từ đó tạo ra dự đoán cuối cùng cho tập kiểm tra (\texttt{submission.csv}).
+Các dự đoán ngoài mẫu (OOF) của 6 mô hình nền được chuyển về không gian log-odds $\mathbf{Z} = \operatorname{logit}(\operatorname{clip}(\mathbf{P}, 10^{-6}, 1 - 10^{-6}))$ trong \texttt{src/stacking.py} nhằm tuyến tính hóa vùng xác suất cực nhỏ gần $0$~\cite{wolpert1992stacked}. Để tránh quá khớp trọng số ở tầng hai, bộ khung sử dụng kiểm định chéo lồng nhau (\emph{Nested-CV}: 5 outer folds, 3 inner folds) để đối chiếu công bằng 3 thuật toán Meta-Learner:
+\begin{enumerate}
+    \item \textbf{SLSQP ràng buộc đơn hình (\texttt{slsqp}):} Tối ưu trực tiếp hàm Log-Loss với ràng buộc lồi $w_i \ge 0$, $\sum_{i=1}^{K} w_i = 1$ và độ lệch $b = 0$.
+    \item \textbf{Hồi quy Logistic điều chuẩn $L_2$ (\texttt{logistic\_l2}):} Tự động chọn tham số $C \in \{0.01, 0.05, 0.1, 0.5, 1.0, 5.0\}$ theo \texttt{ROC-AUC} trên tập tách nội bộ $80/20$.
+    \item \textbf{Hill Climbing Ensemble Selection (\texttt{hill\_climb}):} Lựa chọn tham lam từng bước tối ưu trực tiếp \texttt{ROC-AUC} trên tối đa $150{,}000$ mẫu phân tầng (tối đa 40 bước, dừng sớm khi bão hòa).
+\end{enumerate}
+% [TODO - Tùng]: Bổ sung trọng số thực tế của từng mô hình thành phần sau khi gom đủ 6 tệp .npy và chạy python -m src.stacking.
+Bộ học có \texttt{ROC-AUC} Nested-CV cao nhất được huấn luyện lại trên toàn bộ OOF để xuất dự đoán \texttt{submission.csv} cùng các biểu đồ tương quan Spearman, đường cong hiệu chỉnh (Calibration), \texttt{PR-AUC} và điểm vận hành tại $\text{FPR} \le 0.5\%$.
